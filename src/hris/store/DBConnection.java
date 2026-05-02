@@ -1,0 +1,92 @@
+package hris.store;
+
+import java.sql.Connection;
+import java.sql.DriverManager;
+import java.sql.SQLException;
+import java.sql.Statement;
+
+public class DBConnection {
+
+    private static Connection connection;
+    private static final String HOST = "jdbc:mysql://localhost:3306/";
+    private static final String DB_NAME = "hris_db";
+    private static final String URL = HOST + DB_NAME;
+    private static final String USER = "root";
+    private static final String PASSWORD = "";
+
+    static {
+        try {
+            Class.forName("com.mysql.cj.jdbc.Driver");
+        } catch (ClassNotFoundException e) {
+            throw new RuntimeException("MySQL JDBC driver not found", e);
+        }
+        Runtime.getRuntime().addShutdownHook(new Thread(() -> {
+            try {
+                if (connection != null && !connection.isClosed()) {
+                    connection.close();
+                }
+            } catch (SQLException ignored) {
+            }
+        }));
+    }
+
+    public static Connection getConnection() {
+        if (connection == null) {
+            try {
+                initDatabase();
+                connection = DriverManager.getConnection(URL, USER, PASSWORD);
+            } catch (SQLException e) {
+                throw new RuntimeException("Failed to connect to MySQL", e);
+            }
+        }
+        try {
+            if (connection.isClosed()) {
+                connection = DriverManager.getConnection(URL, USER, PASSWORD);
+            }
+        } catch (SQLException e) {
+            throw new RuntimeException("Failed to reconnect to MySQL", e);
+        }
+        return connection;
+    }
+
+    private static void initDatabase() throws SQLException {
+        try (Connection rootConn = DriverManager.getConnection(HOST, USER, PASSWORD);
+             Statement stmt = rootConn.createStatement()) {
+            stmt.executeUpdate("CREATE DATABASE IF NOT EXISTS " + DB_NAME
+                    + " DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci");
+        }
+
+        try (Connection dbConn = DriverManager.getConnection(URL, USER, PASSWORD);
+             Statement stmt = dbConn.createStatement()) {
+            stmt.executeUpdate(
+                "CREATE TABLE IF NOT EXISTS staff (" +
+                "  id                BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY," +
+                "  nip               VARCHAR(20)  NOT NULL UNIQUE," +
+                "  full_name         VARCHAR(100) NOT NULL," +
+                "  position          VARCHAR(50)," +
+                "  department        VARCHAR(50)," +
+                "  email             VARCHAR(100)," +
+                "  phone             VARCHAR(30)," +
+                "  hire_date         DATE," +
+                "  address           TEXT," +
+                "  status            VARCHAR(30)," +
+                "  gender            VARCHAR(10)," +
+                "  birth_date        DATE," +
+                "  salary            VARCHAR(30)," +
+                "  employment_type   VARCHAR(30)," +
+                "  reporting_manager VARCHAR(20)" +
+                ") ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci"
+            );
+
+            stmt.executeUpdate(
+                "CREATE TABLE IF NOT EXISTS master_data (" +
+                "  id         BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY," +
+                "  category   VARCHAR(50)  NOT NULL," +
+                "  value      VARCHAR(100) NOT NULL," +
+                "  sort_order INT          NOT NULL DEFAULT 0," +
+                "  UNIQUE KEY uq_category_value (category, value)" +
+                ") ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci"
+            );
+        }
+    }
+}
