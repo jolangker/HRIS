@@ -29,13 +29,20 @@ One external JAR: `lib/swingx-all-1.6.5.jar` — used only for `JXDatePicker`. T
 
 - `check(String testName, boolean condition)` — prints PASS/FAIL and tracks counts
 - Tests call `System.exit(1)` on any failure (important for CI)
+- To add a test, add a `static void testXxx()` method and call it from `main()`.
 
-Single test file: `test/hris/StaffStoreTest.java`. To add a test, add a `static void testXxx()` method and call it from `main()`.
+Test files:
+
+| File | Tests |
+|---|---|
+| `test/hris/StaffStoreTest.java` | Staff CRUD + search |
+| `test/hris/MasterDataStoreTest.java` | Reference data CRUD (singleton, categories) |
 
 To run a single test class manually:
 ```
 java -cp build/classes;build/test/classes;lib/swingx-all-1.6.5.jar hris.StaffStoreTest
 ```
+The classpath separator is `;` on Windows, `:` on Unix.
 
 ## Architecture
 
@@ -45,8 +52,8 @@ Single-module Swing desktop app with a sidebar + CardLayout pattern. `src/hris/`
 |---|---|
 | `hris` | Entrypoint (`HRIS.java`) and dashboard (`HRISDashboard.java`) |
 | `hris.model` | POJOs (`Staff.java`) and reference data (`MasterData.java`) |
-| `hris.store` | In-memory CRUD (`StaffStore.java` — `ArrayList`-backed, seeded with 5 staff on init) |
-| `hris.ui` | UI panels (`StaffPanel`, `AttendancePanel`, `LeavePanel`, `OvertimePanel`, `ApprovalPanel`) |
+| `hris.store` | In-memory CRUD: `StaffStore.java` (`ArrayList`-backed, seeded with 5 staff on init), `MasterDataStore.java` (singleton, 5 reference data categories) |
+| `hris.ui` | UI panels (`StaffPanel`, `AttendancePanel`, `LeavePanel`, `OvertimePanel`, `ApprovalPanel`, `SettingsPanel`) |
 
 Entrypoint: `src/hris/HRIS.java:6` — sets system Look & Feel, then opens `HRISDashboard`.
 
@@ -63,7 +70,7 @@ The CardLayout and sidebar navigation are wired by `addModule()`.
 
 Date format convention: `yyyy-MM-dd` (ISO-8601 date only).
 
-Duplicate NIP on `add()` is silently rejected (returns without adding). The UI layer (`StaffPanel`) shows a dialog.
+`StaffStore.add()` throws `IllegalArgumentException` for null/empty NIP. Duplicate NIP (matching `.equalsIgnoreCase`) is silently rejected (returns without adding). The UI layer (`StaffPanel`) shows a dialog for duplicates.
 
 ## UI conventions
 
