@@ -1,17 +1,19 @@
 package hris.store;
 
+import java.sql.Connection;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.sql.SQLIntegrityConstraintViolationException;
 import java.util.ArrayList;
-import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Map;
 
 public class MasterDataStore {
+
     private static MasterDataStore instance;
-    private final Map<String, List<String>> data;
 
     private MasterDataStore() {
-        data = new LinkedHashMap<>();
-        seedData();
+        seedIfEmpty();
     }
 
     public static MasterDataStore getInstance() {
@@ -21,65 +23,17 @@ public class MasterDataStore {
         return instance;
     }
 
-    public List<String> getCategoryNames() {
-        return new ArrayList<>(data.keySet());
-    }
-
-    public List<String> getItems(String category) {
-        List<String> items = data.get(category);
-        return items != null ? new ArrayList<>(items) : new ArrayList<>();
-    }
-
-    public void addItem(String category, String value) {
-        if (value == null || value.trim().isEmpty()) {
-            return;
-        }
-        List<String> items = data.get(category);
-        if (items == null) {
-            return;
-        }
-        for (String existing : items) {
-            if (existing.equalsIgnoreCase(value.trim())) {
+    private void seedIfEmpty() {
+        Connection conn = DBConnection.getConnection();
+        try (PreparedStatement ps = conn.prepareStatement("SELECT COUNT(*) FROM master_data");
+             ResultSet rs = ps.executeQuery()) {
+            if (rs.next() && rs.getInt(1) > 0) {
                 return;
             }
+        } catch (SQLException e) {
+            throw new RuntimeException("Failed to check master_data table", e);
         }
-        items.add(value.trim());
-    }
 
-    public void updateItem(String category, String oldValue, String newValue) {
-        if (oldValue == null || newValue == null || newValue.trim().isEmpty()) {
-            return;
-        }
-        List<String> items = data.get(category);
-        if (items == null) {
-            return;
-        }
-        String trimmedNew = newValue.trim();
-        for (String existing : items) {
-            if (existing.equalsIgnoreCase(trimmedNew) && !existing.equalsIgnoreCase(oldValue.trim())) {
-                return;
-            }
-        }
-        for (int i = 0; i < items.size(); i++) {
-            if (items.get(i).equalsIgnoreCase(oldValue.trim())) {
-                items.set(i, trimmedNew);
-                return;
-            }
-        }
-    }
-
-    public void deleteItem(String category, String value) {
-        if (value == null) {
-            return;
-        }
-        List<String> items = data.get(category);
-        if (items == null) {
-            return;
-        }
-        items.removeIf(item -> item.equalsIgnoreCase(value.trim()));
-    }
-
-    private void seedData() {
         seedCategory("Positions", "Manager", "HR Officer", "Developer", "Accountant", "Marketing Lead", "Staff", "Senior Developer", "Director");
         seedCategory("Departments", "IT", "HR", "Finance", "Marketing", "Operations", "Sales");
         seedCategory("Statuses", "Active", "Inactive");
@@ -87,11 +41,123 @@ public class MasterDataStore {
         seedCategory("Employment Types", "Full-Time", "Part-Time", "Probation", "Contract", "Intern");
     }
 
-    private void seedCategory(String category, String... items) {
-        List<String> list = new ArrayList<>();
-        for (String item : items) {
-            list.add(item);
+    private void seedCategory(String category, String... values) {
+        Connection conn = DBConnection.getConnection();
+        String sql = "INSERT INTO master_data (category, value, sort_order) VALUES (?, ?, ?)";
+        try (PreparedStatement ps = conn.prepareStatement(sql)) {
+            for (int i = 0; i < values.length; i++) {
+                ps.setString(1, category);
+                ps.setString(2, values[i]);
+                ps.setInt(3, i);
+                ps.executeUpdate();
+            }
+        } catch (SQLException e) {
+            throw new RuntimeException("Failed to seed master_data", e);
         }
-        data.put(category, list);
+    }
+
+    public List<String> getCategoryNames() {
+        List<String> list = new ArrayList<>();
+        Connection conn = DBConnection.getConnection();
+        String sql = "SELECT category FROM master_data GROUP BY category ORDER BY MIN(sort_order)";
+        try (PreparedStatement ps = conn.prepareStatement(sql);
+             ResultSet rs = ps.executeQuery()) {
+            while (rs.next()) {
+                list.add(rs.getString("category"));
+            }
+        } catch (SQLException e) {
+            throw new RuntimeException("Failed to get category names", e);
+        }
+        return list;
+    }
+
+    public List<String> getItems(String category) {
+        List<String> list = new ArrayList<>();
+        Connection conn = DBConnection.getConnection();
+        String sql = "SELECT value FROM master_data WHERE category = ? ORDER BY sort_order";
+        try (PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setString(1, category);
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    list.add(rs.getString("value"));
+                }
+            }
+        } catch (SQLException e) {
+            throw new RuntimeException("Failed to get items", e);
+        }
+        return list;
+    }
+
+    public void addItem(String category, String value) {
+        if (value == null || value.trim().isEmpty()) {
+            return;
+        }
+        Connection conn = DBConnection.getConnection();
+        String maxSortSql = "SELECT COALESCE(MAX(sort_order), -1) + 1 FROM master_data WHERE category = ?";
+        String insertSql = "INSERT INTO master_data (category, value, sort_order) VALUES (?, ?, ?)";
+        try {
+            int nextOrder;
+            try (PreparedStatement ps = conn.prepareStatement(maxSortSql)) {
+                ps.setString(1, category);
+                try (ResultSet rs = ps.executeQuery()) {
+                    rs.next();
+                    nextOrder = rs.getInt(1);
+                }
+            }
+            try (PreparedStatement ps = conn.prepareStatement(insertSql)) {
+                ps.setString(1, category);
+                ps.setString(2, value.trim());
+                ps.setInt(3, nextOrder);
+                ps.executeUpdate();
+            }
+        } catch (SQLIntegrityConstraintViolationException e) {
+            // duplicate - silently ignore
+        } catch (SQLException e) {
+            throw new RuntimeException("Failed to add master data item", e);
+        }
+    }
+
+    public void updateItem(String category, String oldValue, String newValue) {
+        if (oldValue == null || newValue == null || newValue.trim().isEmpty()) {
+            return;
+        }
+        Connection conn = DBConnection.getConnection();
+        String sql = "UPDATE master_data SET value = ? WHERE category = ? AND value = ?";
+        try (PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setString(1, newValue.trim());
+            ps.setString(2, category);
+            ps.setString(3, oldValue.trim());
+            int affected = ps.executeUpdate();
+            // If affected == 0, the oldValue didn't exist — same as original no-op behavior
+        } catch (SQLIntegrityConstraintViolationException e) {
+            // duplicate - silently ignore (reject rename to existing value)
+        } catch (SQLException e) {
+            throw new RuntimeException("Failed to update master data item", e);
+        }
+    }
+
+    public void deleteItem(String category, String value) {
+        if (value == null) {
+            return;
+        }
+        Connection conn = DBConnection.getConnection();
+        String sql = "DELETE FROM master_data WHERE category = ? AND value = ?";
+        try (PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setString(1, category);
+            ps.setString(2, value.trim());
+            ps.executeUpdate();
+        } catch (SQLException e) {
+            throw new RuntimeException("Failed to delete master data item", e);
+        }
+    }
+
+    public void reset() {
+        Connection conn = DBConnection.getConnection();
+        try (PreparedStatement ps = conn.prepareStatement("DELETE FROM master_data")) {
+            ps.executeUpdate();
+        } catch (SQLException e) {
+            throw new RuntimeException("Failed to reset master_data", e);
+        }
+        seedIfEmpty();
     }
 }
