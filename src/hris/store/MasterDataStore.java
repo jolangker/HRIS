@@ -59,7 +59,7 @@ public class MasterDataStore {
     public List<String> getCategoryNames() {
         List<String> list = new ArrayList<>();
         Connection conn = DBConnection.getConnection();
-        String sql = "SELECT category FROM master_data GROUP BY category ORDER BY MIN(sort_order)";
+        String sql = "SELECT category FROM master_data GROUP BY category ORDER BY MIN(id)";
         try (PreparedStatement ps = conn.prepareStatement(sql);
              ResultSet rs = ps.executeQuery()) {
             while (rs.next()) {

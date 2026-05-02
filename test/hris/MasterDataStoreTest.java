@@ -44,6 +44,7 @@ public class MasterDataStoreTest {
 
     private static void testSeedData() {
         MasterDataStore store = MasterDataStore.getInstance();
+        store.reset();
         check("positions seeded", store.getItems("Positions").size() == 8);
         check("departments seeded", store.getItems("Departments").size() == 6);
         check("statuses seeded", store.getItems("Statuses").size() == 2);
