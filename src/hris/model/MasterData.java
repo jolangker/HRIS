@@ -1,27 +1,26 @@
 package hris.model;
 
-import java.util.Arrays;
+import hris.store.MasterDataStore;
 import java.util.List;
 
 public class MasterData {
     public static List<String> getPositions() {
-        return Arrays.asList("Manager", "HR Officer", "Developer", "Accountant",
-                "Marketing Lead", "Staff", "Senior Developer", "Director");
+        return MasterDataStore.getInstance().getItems("Positions");
     }
 
     public static List<String> getDepartments() {
-        return Arrays.asList("IT", "HR", "Finance", "Marketing", "Operations", "Sales");
+        return MasterDataStore.getInstance().getItems("Departments");
     }
 
     public static List<String> getStatuses() {
-        return Arrays.asList("Active", "Inactive");
+        return MasterDataStore.getInstance().getItems("Statuses");
     }
 
     public static List<String> getGenders() {
-        return Arrays.asList("Male", "Female");
+        return MasterDataStore.getInstance().getItems("Genders");
     }
 
     public static List<String> getEmploymentTypes() {
-        return Arrays.asList("Full-Time", "Part-Time", "Probation", "Contract", "Intern");
+        return MasterDataStore.getInstance().getItems("Employment Types");
     }
 }
