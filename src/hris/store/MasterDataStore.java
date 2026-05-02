@@ -54,9 +54,15 @@ public class MasterDataStore {
         if (items == null) {
             return;
         }
+        String trimmedNew = newValue.trim();
+        for (String existing : items) {
+            if (existing.equalsIgnoreCase(trimmedNew) && !existing.equalsIgnoreCase(oldValue.trim())) {
+                return;
+            }
+        }
         for (int i = 0; i < items.size(); i++) {
             if (items.get(i).equalsIgnoreCase(oldValue.trim())) {
-                items.set(i, newValue.trim());
+                items.set(i, trimmedNew);
                 return;
             }
         }
@@ -74,42 +80,18 @@ public class MasterDataStore {
     }
 
     private void seedData() {
-        List<String> positions = new ArrayList<>();
-        positions.add("Manager");
-        positions.add("HR Officer");
-        positions.add("Developer");
-        positions.add("Accountant");
-        positions.add("Marketing Lead");
-        positions.add("Staff");
-        positions.add("Senior Developer");
-        positions.add("Director");
-        data.put("Positions", positions);
+        seedCategory("Positions", "Manager", "HR Officer", "Developer", "Accountant", "Marketing Lead", "Staff", "Senior Developer", "Director");
+        seedCategory("Departments", "IT", "HR", "Finance", "Marketing", "Operations", "Sales");
+        seedCategory("Statuses", "Active", "Inactive");
+        seedCategory("Genders", "Male", "Female");
+        seedCategory("Employment Types", "Full-Time", "Part-Time", "Probation", "Contract", "Intern");
+    }
 
-        List<String> departments = new ArrayList<>();
-        departments.add("IT");
-        departments.add("HR");
-        departments.add("Finance");
-        departments.add("Marketing");
-        departments.add("Operations");
-        departments.add("Sales");
-        data.put("Departments", departments);
-
-        List<String> statuses = new ArrayList<>();
-        statuses.add("Active");
-        statuses.add("Inactive");
-        data.put("Statuses", statuses);
-
-        List<String> genders = new ArrayList<>();
-        genders.add("Male");
-        genders.add("Female");
-        data.put("Genders", genders);
-
-        List<String> employmentTypes = new ArrayList<>();
-        employmentTypes.add("Full-Time");
-        employmentTypes.add("Part-Time");
-        employmentTypes.add("Probation");
-        employmentTypes.add("Contract");
-        employmentTypes.add("Intern");
-        data.put("Employment Types", employmentTypes);
+    private void seedCategory(String category, String... items) {
+        List<String> list = new ArrayList<>();
+        for (String item : items) {
+            list.add(item);
+        }
+        data.put(category, list);
     }
 }

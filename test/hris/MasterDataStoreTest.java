@@ -14,8 +14,13 @@ public class MasterDataStoreTest {
         testAddItem();
         testAddDuplicate();
         testUpdateItem();
+        testUpdateItemDuplicate();
         testDeleteItem();
         testDeleteNonExistent();
+        testAddItemNull();
+        testUpdateItemNull();
+        testDeleteItemNull();
+        testAddItemWhitespace();
         testIsolatedStores();
 
         System.out.println("\n=== Results ===");
@@ -100,6 +105,45 @@ public class MasterDataStoreTest {
         int before = store.getItems("Positions").size();
         store.deleteItem("Positions", "Nonexistent Item");
         check("delete non-existent does nothing", store.getItems("Positions").size() == before);
+    }
+
+    private static void testUpdateItemDuplicate() {
+        MasterDataStore store = MasterDataStore.getInstance();
+        int before = store.getItems("Positions").size();
+        store.updateItem("Positions", "Staff", "Manager");
+        check("update to existing duplicate rejected", store.getItems("Positions").size() == before);
+        check("original item unchanged", store.getItems("Positions").contains("Staff"));
+        check("existing item still present", store.getItems("Positions").contains("Manager"));
+    }
+
+    private static void testAddItemNull() {
+        MasterDataStore store = MasterDataStore.getInstance();
+        int before = store.getItems("Positions").size();
+        store.addItem("Positions", null);
+        check("add null does nothing", store.getItems("Positions").size() == before);
+    }
+
+    private static void testUpdateItemNull() {
+        MasterDataStore store = MasterDataStore.getInstance();
+        int before = store.getItems("Positions").size();
+        store.updateItem("Positions", null, "Something");
+        check("update null oldValue does nothing", store.getItems("Positions").size() == before);
+        store.updateItem("Positions", "Manager", null);
+        check("update null newValue does nothing", store.getItems("Positions").size() == before);
+    }
+
+    private static void testDeleteItemNull() {
+        MasterDataStore store = MasterDataStore.getInstance();
+        int before = store.getItems("Positions").size();
+        store.deleteItem("Positions", null);
+        check("delete null does nothing", store.getItems("Positions").size() == before);
+    }
+
+    private static void testAddItemWhitespace() {
+        MasterDataStore store = MasterDataStore.getInstance();
+        int before = store.getItems("Positions").size();
+        store.addItem("Positions", "   ");
+        check("add whitespace-only rejected", store.getItems("Positions").size() == before);
     }
 
     private static void testIsolatedStores() {
