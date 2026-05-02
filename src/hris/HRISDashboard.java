@@ -50,6 +50,7 @@ public class HRISDashboard extends JFrame {
         addModule("Leave", new LeavePanel(), sidebarPanel);
         addModule("Overtime", new OvertimePanel(), sidebarPanel);
         addModule("Approval Request", new ApprovalPanel(), sidebarPanel);
+        addModule("Settings", new SettingsPanel(), sidebarPanel);
 
         add(sidebarPanel, BorderLayout.WEST);
         add(contentPanel, BorderLayout.CENTER);
