@@ -27,14 +27,14 @@ public class StaffStore {
             throw new RuntimeException("Failed to check staff table", e);
         }
 
-        String sql = "INSERT INTO staff (nip, full_name, position, department, email, phone, hire_date, address, status, gender, birth_date, salary, employment_type, reporting_manager) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)";
+        String sql = "INSERT INTO staff (nip, full_name, position, department, email, phone, hire_date, address, status, gender, birth_date, salary, employment_type, reporting_manager, username, password_hash, role) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)";
         try (PreparedStatement ps = conn.prepareStatement(sql)) {
             Object[][] seed = {
-                {"EMP001", "John Doe", "Manager", "IT", "john.doe@company.com", "+62811111111", "2020-01-15", "Jl. Sudirman No. 1, Jakarta", "Active", "Male", "1985-06-20", "15000000", "Full-Time", null},
-                {"EMP002", "Jane Smith", "HR Officer", "HR", "jane.smith@company.com", "+62812222222", "2021-03-10", "Jl. Thamrin No. 5, Jakarta", "Active", "Female", "1990-11-05", "12000000", "Full-Time", "EMP001"},
-                {"EMP003", "Bob Johnson", "Developer", "IT", "bob.johnson@company.com", "+62813333333", "2022-06-01", "Jl. Kuningan No. 10, Jakarta", "Active", "Male", "1995-02-14", "10000000", "Probation", "EMP001"},
-                {"EMP004", "Alice Brown", "Accountant", "Finance", "alice.brown@company.com", "+62814444444", "2023-01-20", "Jl. Gatot Subroto No. 8, Jakarta", "Active", "Female", "1992-08-30", "11000000", "Contract", "EMP001"},
-                {"EMP005", "Charlie Lee", "Marketing Lead", "Marketing", "charlie.lee@company.com", "+62815555555", "2021-09-12", "Jl. Casablanca No. 3, Jakarta", "Active", "Male", "1988-04-18", "13000000", "Full-Time", null}
+                {"EMP001", "John Doe", "Manager", "IT", "john.doe@company.com", "+62811111111", "2020-01-15", "Jl. Sudirman No. 1, Jakarta", "Active", "Male", "1985-06-20", "15000000", "Full-Time", null, "john.doe", hashPassword("password123"), "Admin"},
+                {"EMP002", "Jane Smith", "HR Officer", "HR", "jane.smith@company.com", "+62812222222", "2021-03-10", "Jl. Thamrin No. 5, Jakarta", "Active", "Female", "1990-11-05", "12000000", "Full-Time", "EMP001", "jane.smith", hashPassword("password123"), "Staff"},
+                {"EMP003", "Bob Johnson", "Developer", "IT", "bob.johnson@company.com", "+62813333333", "2022-06-01", "Jl. Kuningan No. 10, Jakarta", "Active", "Male", "1995-02-14", "10000000", "Probation", "EMP001", "bob.johnson", hashPassword("password123"), "Staff"},
+                {"EMP004", "Alice Brown", "Accountant", "Finance", "alice.brown@company.com", "+62814444444", "2023-01-20", "Jl. Gatot Subroto No. 8, Jakarta", "Active", "Female", "1992-08-30", "11000000", "Contract", "EMP001", "alice.brown", hashPassword("password123"), "Staff"},
+                {"EMP005", "Charlie Lee", "Marketing Lead", "Marketing", "charlie.lee@company.com", "+62815555555", "2021-09-12", "Jl. Casablanca No. 3, Jakarta", "Active", "Male", "1988-04-18", "13000000", "Full-Time", null, "charlie.lee", hashPassword("password123"), "Staff"}
             };
             for (Object[] row : seed) {
                 for (int i = 0; i < row.length; i++) {
@@ -56,7 +56,7 @@ public class StaffStore {
             throw new IllegalArgumentException("NIP cannot be empty");
         }
         Connection conn = DBConnection.getConnection();
-        String sql = "INSERT INTO staff (nip, full_name, position, department, email, phone, hire_date, address, status, gender, birth_date, salary, employment_type, reporting_manager) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)";
+        String sql = "INSERT INTO staff (nip, full_name, position, department, email, phone, hire_date, address, status, gender, birth_date, salary, employment_type, reporting_manager, username, password_hash, role) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)";
         try (PreparedStatement ps = conn.prepareStatement(sql)) {
             ps.setString(1, staff.getNip());
             ps.setString(2, staff.getFullName());
@@ -72,6 +72,9 @@ public class StaffStore {
             ps.setString(12, staff.getSalary());
             ps.setString(13, staff.getEmploymentType());
             ps.setString(14, staff.getReportingManager());
+            ps.setString(15, staff.getUsername());
+            ps.setString(16, staff.getPasswordHash());
+            ps.setString(17, staff.getRole());
             ps.executeUpdate();
         } catch (SQLIntegrityConstraintViolationException e) {
             // duplicate NIP - silently ignore (same as current behavior)
@@ -82,7 +85,7 @@ public class StaffStore {
 
     public void update(Staff updated) {
         Connection conn = DBConnection.getConnection();
-        String sql = "UPDATE staff SET full_name=?, position=?, department=?, email=?, phone=?, hire_date=?, address=?, status=?, gender=?, birth_date=?, salary=?, employment_type=?, reporting_manager=? WHERE nip=?";
+        String sql = "UPDATE staff SET full_name=?, position=?, department=?, email=?, phone=?, hire_date=?, address=?, status=?, gender=?, birth_date=?, salary=?, employment_type=?, reporting_manager=?, username=?, role=? WHERE nip=?";
         try (PreparedStatement ps = conn.prepareStatement(sql)) {
             ps.setString(1, updated.getFullName());
             ps.setString(2, updated.getPosition());
@@ -97,11 +100,41 @@ public class StaffStore {
             ps.setString(11, updated.getSalary());
             ps.setString(12, updated.getEmploymentType());
             ps.setString(13, updated.getReportingManager());
-            ps.setString(14, updated.getNip());
+            ps.setString(14, updated.getUsername());
+            ps.setString(15, updated.getRole());
+            ps.setString(16, updated.getNip());
             ps.executeUpdate();
         } catch (SQLException e) {
             throw new RuntimeException("Failed to update staff", e);
         }
+    }
+
+    public void updatePassword(String nip, String plainPassword) {
+        Connection conn = DBConnection.getConnection();
+        String sql = "UPDATE staff SET password_hash=? WHERE nip=?";
+        try (PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setString(1, hashPassword(plainPassword));
+            ps.setString(2, nip);
+            ps.executeUpdate();
+        } catch (SQLException e) {
+            throw new RuntimeException("Failed to update password", e);
+        }
+    }
+
+    public Staff findByUsername(String username) {
+        Connection conn = DBConnection.getConnection();
+        String sql = "SELECT nip, full_name, position, department, email, phone, hire_date, address, status, gender, birth_date, salary, employment_type, reporting_manager, username, password_hash, role FROM staff WHERE username=?";
+        try (PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setString(1, username);
+            try (ResultSet rs = ps.executeQuery()) {
+                if (rs.next()) {
+                    return mapRow(rs);
+                }
+            }
+        } catch (SQLException e) {
+            throw new RuntimeException("Failed to find staff by username", e);
+        }
+        return null;
     }
 
     public void delete(String nip) {
@@ -118,7 +151,7 @@ public class StaffStore {
     public List<Staff> getAll() {
         List<Staff> list = new ArrayList<>();
         Connection conn = DBConnection.getConnection();
-        String sql = "SELECT nip, full_name, position, department, email, phone, hire_date, address, status, gender, birth_date, salary, employment_type, reporting_manager FROM staff";
+        String sql = "SELECT nip, full_name, position, department, email, phone, hire_date, address, status, gender, birth_date, salary, employment_type, reporting_manager, username, password_hash, role FROM staff";
         try (PreparedStatement ps = conn.prepareStatement(sql);
              ResultSet rs = ps.executeQuery()) {
             while (rs.next()) {
@@ -137,12 +170,14 @@ public class StaffStore {
         String kw = "%" + keyword.trim() + "%";
         List<Staff> list = new ArrayList<>();
         Connection conn = DBConnection.getConnection();
-        String sql = "SELECT nip, full_name, position, department, email, phone, hire_date, address, status, gender, birth_date, salary, employment_type, reporting_manager FROM staff WHERE LOWER(nip) LIKE ? OR LOWER(full_name) LIKE ? OR LOWER(department) LIKE ? OR LOWER(position) LIKE ?";
+        String sql = "SELECT nip, full_name, position, department, email, phone, hire_date, address, status, gender, birth_date, salary, employment_type, reporting_manager, username, password_hash, role FROM staff WHERE LOWER(nip) LIKE ? OR LOWER(full_name) LIKE ? OR LOWER(department) LIKE ? OR LOWER(position) LIKE ? OR LOWER(username) LIKE ? OR LOWER(role) LIKE ?";
         try (PreparedStatement ps = conn.prepareStatement(sql)) {
             ps.setString(1, kw.toLowerCase());
             ps.setString(2, kw.toLowerCase());
             ps.setString(3, kw.toLowerCase());
             ps.setString(4, kw.toLowerCase());
+            ps.setString(5, kw.toLowerCase());
+            ps.setString(6, kw.toLowerCase());
             try (ResultSet rs = ps.executeQuery()) {
                 while (rs.next()) {
                     list.add(mapRow(rs));
@@ -182,6 +217,9 @@ public class StaffStore {
         s.setSalary(rs.getString("salary"));
         s.setEmploymentType(rs.getString("employment_type"));
         s.setReportingManager(rs.getString("reporting_manager"));
+        s.setUsername(rs.getString("username"));
+        s.setPasswordHash(rs.getString("password_hash"));
+        s.setRole(rs.getString("role"));
         return s;
     }
 
@@ -190,6 +228,21 @@ public class StaffStore {
             ps.setNull(index, java.sql.Types.DATE);
         } else {
             ps.setString(index, dateStr);
+        }
+    }
+
+    private String hashPassword(String plain) {
+        if (plain == null) return null;
+        try {
+            java.security.MessageDigest md = java.security.MessageDigest.getInstance("SHA-256");
+            byte[] hash = md.digest(plain.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+            StringBuilder sb = new StringBuilder();
+            for (byte b : hash) {
+                sb.append(String.format("%02x", b));
+            }
+            return sb.toString();
+        } catch (Exception e) {
+            throw new RuntimeException("Failed to hash password", e);
         }
     }
 }

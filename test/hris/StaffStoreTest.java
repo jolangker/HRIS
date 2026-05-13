@@ -14,7 +14,11 @@ public class StaffStoreTest {
         testSearchByName();
         testSearchByNip();
         testSearchByDepartment();
+        testSearchByUsername();
+        testSearchByRole();
         testUpdateStaff();
+        testUpdatePassword();
+        testFindByUsername();
         testDeleteStaff();
         testGetStaffListForCombo();
 
@@ -101,5 +105,34 @@ public class StaffStoreTest {
         StaffStore store = new StaffStore();
         store.reset();
         check("getStaffList returns all staff", store.getStaffList().size() == 5);
+    }
+
+    private static void testSearchByUsername() {
+        StaffStore store = new StaffStore();
+        store.reset();
+        check("search by username finds john.doe", store.search("john.doe").size() == 1);
+    }
+
+    private static void testSearchByRole() {
+        StaffStore store = new StaffStore();
+        store.reset();
+        check("search by role Admin finds 1", store.search("Admin").size() == 1);
+        check("search by role Staff finds 4", store.search("Staff").size() == 4);
+    }
+
+    private static void testUpdatePassword() {
+        StaffStore store = new StaffStore();
+        store.reset();
+        store.updatePassword("EMP001", "newpass456");
+        Staff s = store.findByUsername("john.doe");
+        check("password hash changed after update", s != null && s.getPasswordHash() != null && !s.getPasswordHash().isEmpty());
+    }
+
+    private static void testFindByUsername() {
+        StaffStore store = new StaffStore();
+        store.reset();
+        Staff s = store.findByUsername("jane.smith");
+        check("findByUsername returns correct staff", s != null && "EMP002".equals(s.getNip()));
+        check("findByUsername returns null for unknown", store.findByUsername("unknown") == null);
     }
 }

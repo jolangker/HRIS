@@ -39,6 +39,7 @@ public class MasterDataStore {
         seedCategory("Statuses", "Active", "Inactive");
         seedCategory("Genders", "Male", "Female");
         seedCategory("Employment Types", "Full-Time", "Part-Time", "Probation", "Contract", "Intern");
+        seedCategory("Roles", "Admin", "Staff");
     }
 
     private void seedCategory(String category, String... values) {

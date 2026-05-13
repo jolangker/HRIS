@@ -23,4 +23,8 @@ public class MasterData {
     public static List<String> getEmploymentTypes() {
         return MasterDataStore.getInstance().getItems("Employment Types");
     }
+
+    public static List<String> getRoles() {
+        return MasterDataStore.getInstance().getItems("Roles");
+    }
 }
