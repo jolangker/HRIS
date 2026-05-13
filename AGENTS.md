@@ -8,7 +8,7 @@
 ant compile       # compile sources
 ant jar           # build dist/HRIS.jar
 ant run           # run the app
-ant test          # compile + run tests
+ant test          # compile test sources (does NOT execute plain main() tests)
 ant clean         # clean build and dist
 ant               # default: test + jar + javadoc
 ```
@@ -32,7 +32,7 @@ The project won't compile without both.
 
 ## MySQL (required at runtime)
 
-The app connects to MySQL via `src/hris/store/DBConnection.java:13`:
+The app connects to MySQL via `src/hris/store/DBConnection.java`:
 
 - JDBC URL: `jdbc:mysql://localhost:3306/hris_db`
 - User: `root`, Password: _(empty)_
@@ -95,7 +95,8 @@ Test files:
 
 **Tests require a running MySQL server.** Tests call `store.reset()` which deletes and re-seeds MySQL tables. Without MySQL, tests fail with `Failed to connect to MySQL`.
 
-To run a single test class manually:
+**`ant test` compiles test sources but does not execute them** because the project has no JUnit/TestNG on the classpath. Run plain main() tests manually:
+
 ```
 java -cp "build/classes;build/test/classes;lib/swingx-all-1.6.5.jar;lib/mysql-connector-j-9.2.0.jar" hris.StaffStoreTest
 ```
@@ -107,6 +108,21 @@ The classpath separator is `;` on Windows, `:` on Unix.
 - Colors: sidebar `#1E293B`, active button `#3B82F6`, inactive `#334155`
 - Placeholder panels (Attendance, Leave, Overtime, Approval) show "Coming Soon"
 - `StaffPanel` and `SettingsPanel` each have their own `makeRoundedButton()` helper (duplicated, not shared)
+
+## NetBeans Form Editor
+
+Several UI classes (`HRISDashboard`, `StaffPanel`, `SettingsPanel`, etc.) have companion `.form` files and `initComponents()` methods with `//GEN-BEGIN:initComponents` / `//GEN-END:initComponents` guards. **Do not edit generated code inside these guards manually.** Use the NetBeans GUI Builder or edit the `.form` XML directly.
+
+### NetBeans GUI Builder compatibility rules
+
+- **Two files per form**: a `.java` source file and a `.form` XML descriptor. They must stay in sync. Modifying only one will break the GUI Builder or cause it to overwrite your changes.
+- **Generated guards**: The `.java` file has three guarded blocks:
+  - `//GEN-BEGIN:initComponents` → `//GEN-END:initComponents` — layout and component instantiation
+  - `//GEN-BEGIN:variables` → `//GEN-END:variables` — field declarations
+  - Do not add, remove, or rename components inside these blocks by hand.
+- **Where to put custom code**: After `initComponents()` in the constructor (outside all guards). Event listeners, data binding, and dynamic setup go there.
+- **GroupLayout**: The XML descriptor uses NetBeans GroupLayout. If you edit `.form` directly, preserve the `Layout > DimensionLayout > Group` hierarchy or the GUI Builder will fail to parse the file.
+- **Creating a new form**: If you scaffold a new panel/frame, extend `javax.swing.JPanel` or `javax.swing.JFrame`, call `initComponents()` in the constructor, and create a matching `.form` file with `type="org.netbeans.modules.form.forminfo.JPanelFormInfo"` (or `JFrameFormInfo`). Without the `.form` file, NetBeans will treat it as a plain class and won't open it in the GUI Builder.
 
 ## MasterData vs MasterDataStore
 
