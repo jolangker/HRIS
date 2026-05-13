@@ -35,7 +35,7 @@ public class HRISDashboard extends javax.swing.JFrame {
         this.staffStore = new StaffStore();
         initComponents();
 
-        setTitle("HRIS Dashboard");
+        setTitle("DeskHR Dashboard");
         setSize(1100, 750);
         setLocationRelativeTo(null);
 
@@ -43,7 +43,7 @@ public class HRISDashboard extends javax.swing.JFrame {
         sidebarPanel.setLayout(new javax.swing.BoxLayout(sidebarPanel, javax.swing.BoxLayout.Y_AXIS));
         sidebarPanel.setBorder(javax.swing.BorderFactory.createEmptyBorder(10, 0, 10, 0));
 
-        javax.swing.JLabel logoLabel = new javax.swing.JLabel("HRIS");
+        javax.swing.JLabel logoLabel = new javax.swing.JLabel("DeskHR");
         logoLabel.setFont(new java.awt.Font("Segoe UI", java.awt.Font.BOLD, 24));
         logoLabel.setForeground(java.awt.Color.WHITE);
         logoLabel.setAlignmentX(java.awt.Component.CENTER_ALIGNMENT);

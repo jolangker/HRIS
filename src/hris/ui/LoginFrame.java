@@ -26,7 +26,7 @@ public class LoginFrame extends javax.swing.JFrame {
     }
 
     private void postInit() {
-        setTitle("HRIS - Login");
+        setTitle("DeskHR - Login");
         getRootPane().setDefaultButton(jButtonLogin);
 
         jButtonLogin.addActionListener(e -> doLogin());
@@ -82,7 +82,7 @@ public class LoginFrame extends javax.swing.JFrame {
 
         jLabelTitle.setFont(new java.awt.Font("Segoe UI", 1, 24)); // NOI18N
         jLabelTitle.setHorizontalAlignment(javax.swing.SwingConstants.CENTER);
-        jLabelTitle.setText("HRIS Login");
+        jLabelTitle.setText("DeskHR Login");
 
         jLabelEmail.setFont(new java.awt.Font("Segoe UI", 0, 13)); // NOI18N
         jLabelEmail.setText("Email:");
