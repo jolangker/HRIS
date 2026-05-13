@@ -1,49 +1,54 @@
+/*
+ * Click nbfs://nbhost/SystemFileSystem/Templates/Licenses/license-default.txt to change this license
+ * Click nbfs://nbhost/SystemFileSystem/Templates/GUIForms/JFrame.java to edit this template
+ */
 package hris;
 
 import hris.store.StaffStore;
 import hris.ui.*;
 
-import javax.swing.*;
-import java.awt.*;
+/**
+ *
+ * @author User
+ */
+public class HRISDashboard extends javax.swing.JFrame {
 
-public class HRISDashboard extends JFrame {
+    private static final java.util.logging.Logger logger = java.util.logging.Logger.getLogger(HRISDashboard.class.getName());
 
-    private final CardLayout cardLayout;
-    private final JPanel contentPanel;
-    private JButton activeSidebarBtn = null;
+    private final java.awt.CardLayout cardLayout;
+    private javax.swing.JButton activeSidebarBtn = null;
 
-    private static final Color SIDEBAR_BG = new Color(30, 41, 59);
-    private static final Color BTN_ACTIVE = new Color(59, 130, 246);
-    private static final Color BTN_INACTIVE = new Color(51, 65, 85);
-    private static final Color BTN_HOVER = new Color(71, 85, 105);
+    private static final java.awt.Color SIDEBAR_BG = new java.awt.Color(30, 41, 59);
+    private static final java.awt.Color BTN_ACTIVE = new java.awt.Color(59, 130, 246);
+    private static final java.awt.Color BTN_INACTIVE = new java.awt.Color(51, 65, 85);
+    private static final java.awt.Color BTN_HOVER = new java.awt.Color(71, 85, 105);
 
+    /**
+     * Creates new form HRISDashboard
+     */
     public HRISDashboard() {
+        initComponents();
+
         setTitle("HRIS Dashboard");
         setSize(1100, 750);
-        setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
         setLocationRelativeTo(null);
-        setLayout(new BorderLayout());
 
         StaffStore staffStore = new StaffStore();
 
-        // === Sidebar ===
-        JPanel sidebarPanel = new JPanel();
-        sidebarPanel.setPreferredSize(new Dimension(200, 0));
         sidebarPanel.setBackground(SIDEBAR_BG);
-        sidebarPanel.setLayout(new BoxLayout(sidebarPanel, BoxLayout.Y_AXIS));
-        sidebarPanel.setBorder(BorderFactory.createEmptyBorder(10, 0, 10, 0));
+        sidebarPanel.setLayout(new javax.swing.BoxLayout(sidebarPanel, javax.swing.BoxLayout.Y_AXIS));
+        sidebarPanel.setBorder(javax.swing.BorderFactory.createEmptyBorder(10, 0, 10, 0));
 
-        JLabel logoLabel = new JLabel("HRIS");
-        logoLabel.setFont(new Font("Segoe UI", Font.BOLD, 24));
-        logoLabel.setForeground(Color.WHITE);
-        logoLabel.setAlignmentX(Component.CENTER_ALIGNMENT);
-        logoLabel.setBorder(BorderFactory.createEmptyBorder(0, 0, 20, 0));
+        javax.swing.JLabel logoLabel = new javax.swing.JLabel("HRIS");
+        logoLabel.setFont(new java.awt.Font("Segoe UI", java.awt.Font.BOLD, 24));
+        logoLabel.setForeground(java.awt.Color.WHITE);
+        logoLabel.setAlignmentX(java.awt.Component.CENTER_ALIGNMENT);
+        logoLabel.setBorder(javax.swing.BorderFactory.createEmptyBorder(0, 0, 20, 0));
         sidebarPanel.add(logoLabel);
 
-        // === Content area ===
-        cardLayout = new CardLayout();
-        contentPanel = new JPanel(cardLayout);
-        contentPanel.setBackground(Color.WHITE);
+        cardLayout = new java.awt.CardLayout();
+        contentPanel.setLayout(cardLayout);
+        contentPanel.setBackground(java.awt.Color.WHITE);
 
         addModule("Data Staff", new StaffPanel(staffStore), sidebarPanel);
         addModule("Attendance", new AttendancePanel(), sidebarPanel);
@@ -52,27 +57,23 @@ public class HRISDashboard extends JFrame {
         addModule("Approval Request", new ApprovalPanel(), sidebarPanel);
         addModule("Settings", new SettingsPanel(), sidebarPanel);
 
-        add(sidebarPanel, BorderLayout.WEST);
-        add(contentPanel, BorderLayout.CENTER);
-
-        // Show first module by default
         if (sidebarPanel.getComponentCount() > 1) {
-            JButton firstBtn = (JButton) sidebarPanel.getComponent(1);
+            javax.swing.JButton firstBtn = (javax.swing.JButton) sidebarPanel.getComponent(1);
             firstBtn.doClick();
         }
     }
 
-    private void addModule(String name, JPanel panel, JPanel sidebarPanel) {
-        JButton btn = new JButton(name);
-        btn.setFont(new Font("Segoe UI", Font.PLAIN, 14));
-        btn.setForeground(Color.WHITE);
+    private void addModule(String name, javax.swing.JPanel panel, javax.swing.JPanel sidebarPanel) {
+        javax.swing.JButton btn = new javax.swing.JButton(name);
+        btn.setFont(new java.awt.Font("Segoe UI", java.awt.Font.PLAIN, 14));
+        btn.setForeground(java.awt.Color.WHITE);
         btn.setBackground(BTN_INACTIVE);
         btn.setBorderPainted(false);
         btn.setFocusPainted(false);
-        btn.setMaximumSize(new Dimension(200, 45));
-        btn.setAlignmentX(Component.CENTER_ALIGNMENT);
-        btn.setHorizontalAlignment(SwingConstants.LEFT);
-        btn.setBorder(BorderFactory.createEmptyBorder(0, 20, 0, 0));
+        btn.setMaximumSize(new java.awt.Dimension(200, 45));
+        btn.setAlignmentX(java.awt.Component.CENTER_ALIGNMENT);
+        btn.setHorizontalAlignment(javax.swing.SwingConstants.LEFT);
+        btn.setBorder(javax.swing.BorderFactory.createEmptyBorder(0, 20, 0, 0));
 
         btn.addMouseListener(new java.awt.event.MouseAdapter() {
             @Override
@@ -81,6 +82,7 @@ public class HRISDashboard extends JFrame {
                     btn.setBackground(BTN_HOVER);
                 }
             }
+
             @Override
             public void mouseExited(java.awt.event.MouseEvent evt) {
                 if (btn != activeSidebarBtn) {
@@ -101,4 +103,87 @@ public class HRISDashboard extends JFrame {
         contentPanel.add(panel, name);
         sidebarPanel.add(btn);
     }
+
+    /**
+     * This method is called from within the constructor to initialize the form.
+     * WARNING: Do NOT modify this code. The content of this method is always
+     * regenerated by the Form Editor.
+     */
+    @SuppressWarnings("unchecked")
+    // <editor-fold defaultstate="collapsed" desc="Generated Code">//GEN-BEGIN:initComponents
+    private void initComponents() {
+
+        sidebarPanel = new javax.swing.JPanel();
+        contentPanel = new javax.swing.JPanel();
+
+        setDefaultCloseOperation(javax.swing.WindowConstants.EXIT_ON_CLOSE);
+
+        javax.swing.GroupLayout sidebarPanelLayout = new javax.swing.GroupLayout(sidebarPanel);
+        sidebarPanel.setLayout(sidebarPanelLayout);
+        sidebarPanelLayout.setHorizontalGroup(
+            sidebarPanelLayout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
+            .addGap(0, 200, Short.MAX_VALUE)
+        );
+        sidebarPanelLayout.setVerticalGroup(
+            sidebarPanelLayout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
+            .addGap(0, 700, Short.MAX_VALUE)
+        );
+
+        javax.swing.GroupLayout contentPanelLayout = new javax.swing.GroupLayout(contentPanel);
+        contentPanel.setLayout(contentPanelLayout);
+        contentPanelLayout.setHorizontalGroup(
+            contentPanelLayout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
+            .addGap(0, 900, Short.MAX_VALUE)
+        );
+        contentPanelLayout.setVerticalGroup(
+            contentPanelLayout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
+            .addGap(0, 700, Short.MAX_VALUE)
+        );
+
+        javax.swing.GroupLayout layout = new javax.swing.GroupLayout(getContentPane());
+        getContentPane().setLayout(layout);
+        layout.setHorizontalGroup(
+            layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
+            .addGroup(layout.createSequentialGroup()
+                .addComponent(sidebarPanel, javax.swing.GroupLayout.PREFERRED_SIZE, 200, javax.swing.GroupLayout.PREFERRED_SIZE)
+                .addComponent(contentPanel, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE))
+        );
+        layout.setVerticalGroup(
+            layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
+            .addComponent(sidebarPanel, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE)
+            .addComponent(contentPanel, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE)
+        );
+
+        pack();
+    }// </editor-fold>//GEN-END:initComponents
+
+    /**
+     * @param args the command line arguments
+     */
+    public static void main(String args[]) {
+        /* Set the Nimbus look and feel */
+        //<editor-fold defaultstate="collapsed" desc=" Look and feel setting code (optional) ">
+        /* If Nimbus (introduced in Java SE 6) is not available, stay with the default look and feel.
+         * For details see http://download.oracle.com/javase/tutorial/uiswing/lookandfeel/plaf.html
+         */
+        try {
+            for (javax.swing.UIManager.LookAndFeelInfo info : javax.swing.UIManager.getInstalledLookAndFeels()) {
+                if ("Nimbus".equals(info.getName())) {
+                    javax.swing.UIManager.setLookAndFeel(info.getClassName());
+                    break;
+                }
+            }
+        } catch (ReflectiveOperationException | javax.swing.UnsupportedLookAndFeelException ex) {
+            logger.log(java.util.logging.Level.SEVERE, null, ex);
+        }
+        //</editor-fold>
+
+        /* Create and display the form */
+        java.awt.EventQueue.invokeLater(() -> new HRISDashboard().setVisible(true));
+    }
+
+    // Variables declaration - do not modify//GEN-BEGIN:variables
+    private javax.swing.JPanel contentPanel;
+    private javax.swing.JPanel sidebarPanel;
+    // End of variables declaration//GEN-END:variables
 }
