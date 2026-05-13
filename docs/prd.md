@@ -1,0 +1,635 @@
+# Product Requirements Document (PRD)
+## DeskHR
+
+> **Status legend:** ✅ Implemented &nbsp; 🚧 Placeholder ("Coming Soon") &nbsp; ❌ Not implemented
+
+---
+
+# 1. Executive Summary
+
+## Product Name
+DeskHR
+
+## Product Vision
+Build an internal Human Resource Information System (HRIS) desktop application called DeskHR that centralizes employee management, attendance tracking, leave management, overtime requests, and approval workflows into a single secure operational platform.
+
+The application aims to reduce manual HR administration, improve data accuracy, shorten approval cycles, and provide operational visibility for HR teams and management.
+
+## Product Goals
+- ✅ Centralize employee data
+- 🚧 Simplify attendance recording
+- 🚧 Digitize leave and overtime requests
+- 🚧 Provide simple approval workflow
+- ✅ Reduce manual HR administration
+
+## Success Metrics
+- ❌ Attendance can be recorded digitally
+- ❌ Leave requests can be submitted and approved
+- ❌ Overtime requests can be submitted and approved
+- ✅ Employee data stored centrally
+- ❌ Reports can be generated successfully
+
+---
+
+# 2. Product Scope
+
+## Included Modules
+1. ✅ **Authentication & Session Management** — Login/logout, password hashing, session singleton
+2. ✅ **Data Staff** — Full CRUD, real-time search, CSV export, password reset
+3. ✅ **Profile** — Read-only self-profile display for both Admin and Staff
+4. ✅ **Settings (Master Data)** — Manage dropdown values (positions, departments, statuses, genders, employment types, roles)
+5. 🚧 **Attendance** — Placeholder panel only
+6. 🚧 **Leave** — Placeholder panel only
+7. 🚧 **Overtime** — Placeholder panel only
+8. 🚧 **Approval Request** — Placeholder panel only
+
+## Out of Scope (Phase 1)
+- Payroll processing
+- Mobile application
+- Biometric integration
+- Face recognition
+- Multi-company support
+- Advanced analytics
+- Staff import (CSV/Excel)
+- Reporting engine (JasperReports / Apache POI)
+- Dashboard widgets / statistics cards
+- Notifications (in-app, desktop, email)
+- Audit logging
+
+---
+
+# 3. Target Users
+
+## Admin
+Responsibilities:
+- ✅ Manage employee records (CRUD)
+- 🚧 Monitor attendance
+- 🚧 Approve leave and overtime requests
+- ✅ Configure organizational data (Settings / Master Data)
+- ❌ Generate reports
+- ✅ Manage user accounts and permissions (reset password, assign roles)
+
+## Staff
+Responsibilities:
+- ✅ View personal profile
+- ✅ Change own password
+- 🚧 View personal attendance
+- 🚧 Submit leave requests
+- 🚧 Submit overtime requests
+- 🚧 Track approval status
+- 🚧 Request attendance corrections
+
+---
+
+# 4. User Roles & Permissions
+
+| Feature | Admin | Staff |
+|---|---|---|
+| View Data Staff (all employees) | ✅ Yes | ❌ No (menu hidden) |
+| Create Staff | ✅ Yes | ❌ No |
+| Edit Staff | ✅ Yes | ❌ No |
+| Delete Staff | ✅ Yes | ❌ No |
+| Reset Staff Password | ✅ Yes | ❌ No |
+| View Profile (self) | ✅ Yes | ✅ Yes |
+| Change Own Password | ✅ Yes | ✅ Yes |
+| View Settings (Master Data) | ✅ Yes | ❌ No (menu hidden) |
+| View Attendance | 🚧 Yes | 🚧 Self Only |
+| Manage Attendance | 🚧 Yes | 🚧 No |
+| Submit Leave | 🚧 Yes | 🚧 Yes |
+| Approve Leave | 🚧 Yes | 🚧 No |
+| Submit Overtime | 🚧 Yes | 🚧 Yes |
+| Approve Overtime | 🚧 Yes | 🚧 No |
+| View Reports | ❌ No | ❌ No |
+
+---
+
+# 5. Functional Requirements
+
+# Module 1: Authentication & Session Management ✅
+
+## Objective
+Secure login with role-based menu access and session persistence.
+
+## Features
+
+### 5.1 Login ✅
+- Email + password authentication
+- SHA-256 password hashing (stored in `staff` table `password_hash` column)
+- `LoginFrame` → validates against `StaffStore.findByEmail()`
+- On success, opens `HRISDashboard` with the authenticated `Staff` object
+
+### 5.2 Session Management ✅
+- `AuthSession` singleton holds the currently logged-in user
+- `isAdmin()` and `isStaff()` role checks
+- `logout()` clears the session
+
+### 5.3 Role-Based Menu ✅
+- **Admin** sees: Data Staff, Profile, Attendance, Leave, Overtime, Approval Request, Settings, Change Password, Logout
+- **Staff** sees: Profile, Attendance, Leave, Overtime, Approval Request, Change Password, Logout
+- Data Staff and Settings are hidden from non-admin users
+
+### 5.4 Password Management ✅
+- **Admin reset:** Generates random 10-character password, displays it in a dialog, hashes with SHA-256 before storing
+- **Self-service change:** `ChangePasswordDialog` — user enters old password (verified against stored hash), then new password, both confirmed
+
+---
+
+# Module 2: Data Staff ✅
+
+## Objective
+Provide centralized employee master data management.
+
+## Features
+
+### 5.5 Employee Table ✅
+- 10-column JTable view: NIP, Name, Position, Department, Status, Gender, Email, Employment Type, Reporting Manager, Role
+- Data loaded from MySQL `staff` table
+
+### 5.6 Real-Time Search ✅
+- Single text field with live keystroke filtering
+- Searches across: NIP, full name, department, position, email, role
+- Case-insensitive SQL `LIKE` queries
+- Empty search returns all staff
+
+### 5.7 Add Employee ✅
+- All 14 fields editable: NIP, Full Name, Position, Department, Email, Phone, Hire Date (JXDatePicker), Address, Status (dropdown), Gender (dropdown), Birth Date (JXDatePicker), Salary, Employment Type (dropdown), Reporting Manager, Role (dropdown)
+- Required fields: NIP, Full Name, Email
+- Auto-generates random 10-character password on add
+- Checks for duplicate NIP and duplicate email before insert
+- Shows temporary password dialog after adding
+
+### 5.8 Edit Employee ✅
+- Select a row → fields populate → modify → Save
+- Calls `StaffStore.update()` — updates all fields except NIP and password_hash
+
+### 5.9 Delete Employee ✅
+- Select a row → confirmation dialog → `StaffStore.delete(nip)`
+
+### 5.10 Reset Password (Admin) ✅
+- Admin selects a staff record → "Reset Password" button
+- Generates new random 10-character password
+- Hashes with SHA-256 and stores in database
+- Shows the plain-text password in a dialog for the admin to share
+
+### 5.11 Export CSV ✅
+- "Export CSV" button on StaffPanel
+- Save dialog to choose file location
+- Writes all staff data from table using `PrintWriter` with proper CSV escaping
+- No external library required
+
+### 5.12 Import (CSV/Excel) ❌
+- Not implemented
+
+### 5.13 Dropdown Data Sources ✅
+- Position, Department, Status, Gender, Employment Type, Role — all populated from `MasterData` facade → `MasterDataStore` singleton → MySQL `master_data` table
+
+---
+
+# Module 3: Profile ✅
+
+## Objective
+Provide read-only self-profile display for all logged-in users.
+
+## Features
+
+### 5.14 Self-Profile View ✅
+- Displays all 14 fields as label-value pairs for the currently logged-in user
+- Resolves reporting manager NIP to full name for display
+- Available to both Admin and Staff roles
+- Read-only — no edit capability (editing is done via Data Staff for admins)
+
+---
+
+# Module 4: Settings (Master Data) ✅
+
+## Objective
+Manage reference/dropdown data used across the application.
+
+## Features
+
+### 5.15 Master Data Management ✅
+- Tabbed interface — one tab per category
+- Default categories (auto-seeded on first run):
+  - **Positions** — Manager, HR Officer, Developer, Accountant, Marketing Lead, Staff, Senior Developer, Director
+  - **Departments** — IT, HR, Finance, Marketing, Operations, Sales
+  - **Statuses** — Active, Inactive
+  - **Genders** — Male, Female
+  - **Employment Types** — Full-Time, Part-Time, Probation, Contract, Intern
+  - **Roles** — Admin, Staff
+- Per category: Add, Edit, Delete, Cancel buttons
+- Only Admin role can access this panel
+
+---
+
+# Module 5: Attendance 🚧
+
+## Objective
+Track employee attendance and working hours.
+
+> **Status:** Placeholder panel displaying "Attendance Module - Coming Soon".
+> No database table, no business logic, no UI beyond the placeholder label.
+
+### Planned Features (not implemented)
+- Clock-in / Clock-out recording
+- Attendance status (Present, Late, Absent, Leave)
+- Configurable working hours and late tolerance
+- Daily attendance monitoring for admins
+- Attendance correction requests
+- Export attendance reports
+
+---
+
+# Module 6: Leave 🚧
+
+## Objective
+Manage employee leave requests and balances.
+
+> **Status:** Placeholder panel displaying "Leave Module - Coming Soon".
+> No database table, no business logic, no UI beyond the placeholder label.
+
+### Planned Features (not implemented)
+- Leave types (Annual, Sick, Unpaid)
+- Leave balance tracking
+- Leave request submission with date range and reason
+- Approval workflow via reporting manager or admin
+- Leave calendar view
+- Leave cancellation
+
+---
+
+# Module 7: Overtime 🚧
+
+## Objective
+Manage overtime submissions and approvals.
+
+> **Status:** Placeholder panel displaying "Overtime Module - Coming Soon".
+> No database table, no business logic, no UI beyond the placeholder label.
+
+### Planned Features (not implemented)
+- Overtime request submission (date, start/end time, reason)
+- Overtime duration validation
+- Approval workflow (reporting manager or admin)
+- Overtime history tracking
+- Statuses: Pending, Approved, Rejected, Cancelled
+
+---
+
+# Module 8: Approval Request 🚧
+
+## Objective
+Provide centralized workflow approval management.
+
+> **Status:** Placeholder panel displaying "Approval Request Module - Coming Soon".
+> No database table, no business logic, no UI beyond the placeholder label.
+
+### Planned Features (not implemented)
+- Unified approval inbox for admins and reporting managers
+- Approve / Reject actions
+- Automatic routing to reporting manager (fallback to admin)
+- Approval history with timestamps and audit trail
+- In-app notifications
+
+---
+
+# 6. Dashboard Requirements ❌
+
+> **Status:** No dashboard widgets or statistics cards exist. The `HRISDashboard` JFrame currently provides only sidebar navigation with a CardLayout-based content panel. There is no statistics summary or "home" landing panel.
+
+### Planned Widgets (not implemented)
+
+**Admin Dashboard:**
+- Total employees
+- Present employees today
+- Late employees today
+- Pending approvals
+- Employees on leave
+
+**Staff Dashboard:**
+- Attendance summary
+- Leave balance
+- Pending requests
+
+---
+
+# 7. Reporting Requirements ❌
+
+> **Status:** Not implemented. No JasperReports or Apache POI dependencies exist in `lib/`. The only export capability is CSV export from the Data Staff module (uses `PrintWriter`, no external library).
+
+### Planned Reports (not implemented)
+- Daily / Monthly attendance
+- Late attendance report
+- Leave balance / usage report
+- Overtime employee / department report
+- Employee list / department distribution
+
+### Planned Export Formats (not implemented)
+- PDF (JasperReports)
+- Excel (Apache POI)
+- CSV (except Data Staff which uses PrintWriter)
+
+---
+
+# 8. Notifications ❌
+
+> **Status:** Not implemented.
+
+### Planned Notification Channels (not implemented)
+- In-app notifications
+- Desktop notifications
+- Email notifications (optional)
+
+### Planned Notification Events (not implemented)
+- New approval request
+- Approval status update
+- Attendance anomalies
+- Leave balance warning
+
+---
+
+# 9. Non-Functional Requirements
+
+## Performance
+- System designed to support at least 100 employees
+- Search is direct SQL `LIKE` query (may need indexing at scale)
+
+## Security
+- ✅ Role-based access control (Admin vs Staff menus)
+- ✅ Password hashing using SHA-256 (one-way hash stored in `password_hash` column)
+  - _Note: PRD originally specified BCrypt; SHA-256 is currently used_
+- ❌ Session timeout (no automatic logout timer)
+- ❌ Audit logging (no audit trail)
+- ❌ Data encryption (no data-at-rest encryption)
+
+## Reliability
+- ✅ MySQL auto-creates tables and seeds data on first connect
+- ✅ Backward-compatible database migrations in `DBConnection`
+- ❌ Automatic backup (not implemented)
+- ❌ Error logging (no log file; exceptions propagate as `RuntimeException`)
+
+## Usability
+- ✅ Responsive desktop layout (sidebar + CardLayout, 1100x750 default)
+- ✅ Simple sidebar navigation with active state highlighting
+- ✅ Consistent UI components (Segoe UI font, color scheme: sidebar #1E293B, active #3B82F6)
+- ✅ Form validation (required fields, duplicate detection dialogs)
+
+## Scalability
+- ✅ Modular code structure in `hris.*` packages (model, store, ui, auth)
+- ✅ Sidebar + CardLayout pattern supports adding new modules easily
+
+---
+
+# 10. Technical Requirements
+
+## Architecture (Actual)
+- Java SE 23 desktop application
+- Monolithic desktop architecture
+- Direct MySQL connection via JDBC
+- Apache Ant build system (NetBeans project)
+
+## Technology Stack (Actual)
+
+### Application Framework
+- Java SE 23
+- Java Swing (`javax.swing.*`)
+- Apache Ant (`nbproject/project.properties`, `build.xml`)
+- NetBeans IDE (GUI Builder for `.form` files)
+
+### Database
+- MySQL 9.x (via `mysql-connector-j-9.2.0.jar`)
+- Database: `hris_db`
+- Connection URL: `jdbc:mysql://localhost:3306/hris_db`
+- User: `root`, Password: _(empty)_
+
+### External Dependencies (Actual)
+
+| JAR | Purpose | Status |
+|---|---|---|
+| `swingx-all-1.6.5.jar` | `JXDatePicker` component | ✅ Present |
+| `mysql-connector-j-9.2.0.jar` | MySQL JDBC driver | ✅ Present |
+| JasperReports | PDF / report generation | ❌ Not present |
+| Apache POI | Excel export | ❌ Not present |
+
+### Authentication (Actual)
+- ✅ Email + password login via `AuthService.login()`
+- ✅ SHA-256 password hashing via `StaffStore.hashPassword()`
+- ✅ Session-based: `AuthSession` singleton holds current user
+- ❌ Session timeout (not implemented)
+- ✅ Role-based authorization (Admin / Staff menu filtering in `HRISDashboard.addAllModules()`)
+
+---
+
+# 11. Data Model (Actual)
+
+## Database Tables
+
+### `staff` (Auto-created by DBConnection)
+
+| Column | Type | Constraints |
+|---|---|---|
+| `id` | INT AUTO_INCREMENT | PRIMARY KEY |
+| `nip` | VARCHAR | UNIQUE, NOT NULL |
+| `full_name` | VARCHAR | |
+| `position` | VARCHAR | |
+| `department` | VARCHAR | |
+| `email` | VARCHAR | UNIQUE |
+| `phone` | VARCHAR | |
+| `hire_date` | DATE | NULLABLE |
+| `address` | TEXT | |
+| `status` | VARCHAR | |
+| `gender` | VARCHAR | |
+| `birth_date` | DATE | NULLABLE |
+| `salary` | VARCHAR | |
+| `employment_type` | VARCHAR | |
+| `reporting_manager` | VARCHAR | NULLABLE (stores NIP) |
+| `password_hash` | VARCHAR | SHA-256 hash |
+| `role` | VARCHAR | "Admin" or "Staff" |
+
+### `master_data` (Auto-created by DBConnection)
+
+| Column | Type | Constraints |
+|---|---|---|
+| `id` | INT AUTO_INCREMENT | PRIMARY KEY |
+| `category` | VARCHAR | UNIQUE(category, value) |
+| `value` | VARCHAR | UNIQUE(category, value) |
+| `sort_order` | INT | |
+
+## Seed Data
+
+### Staff (5 records)
+- EMP001: John Doe (Admin, Manager, IT)
+- EMP002: Jane Smith (Staff, HR Officer, HR, reports to EMP001)
+- EMP003: Bob Johnson (Staff, Developer, IT, reports to EMP001)
+- EMP004: Alice Brown (Staff, Accountant, Finance, reports to EMP001)
+- EMP005: Charlie Lee (Staff, Marketing Lead, Marketing, no manager)
+- All passwords: `password123` (SHA-256 hashed)
+
+### Master Data (6 categories)
+- Positions: Manager, HR Officer, Developer, Accountant, Marketing Lead, Staff, Senior Developer, Director
+- Departments: IT, HR, Finance, Marketing, Operations, Sales
+- Statuses: Active, Inactive
+- Genders: Male, Female
+- Employment Types: Full-Time, Part-Time, Probation, Contract, Intern
+- Roles: Admin, Staff
+
+---
+
+# 12. Project Structure
+
+```
+src/hris/
+  HRIS.java                   → Entry point (opens LoginFrame)
+  HRISDashboard.java          → Main frame (sidebar + CardLayout, role-based menu)
+  auth/
+    AuthService.java          → Login logic + password generation
+    AuthSession.java          → Singleton session (current user, role checks)
+  model/
+    Staff.java                → POJO (19 fields)
+    MasterData.java           → Static facade for dropdown data
+  store/
+    DBConnection.java         → MySQL connection manager + table auto-creation
+    StaffStore.java           → Staff CRUD + search + password mgmt
+    MasterDataStore.java      → Reference data CRUD (singleton)
+  ui/
+    LoginFrame.java           → Email/password login screen
+    StaffPanel.java           → Staff CRUD, search, CSV export (Admin only)
+    ProfilePanel.java         → Read-only self-profile (both roles)
+    SettingsPanel.java        → Master data management (Admin only)
+    AttendancePanel.java      → Placeholder ("Coming Soon")
+    LeavePanel.java           → Placeholder ("Coming Soon")
+    OvertimePanel.java        → Placeholder ("Coming Soon")
+    ApprovalPanel.java        → Placeholder ("Coming Soon")
+    ChangePasswordDialog.java → Self-service password change
+
+test/hris/
+    StaffStoreTest.java       → Staff CRUD + search tests (plain main())
+    MasterDataStoreTest.java  → MasterData CRUD tests (plain main())
+```
+
+---
+
+# 13. Testing
+
+- No JUnit/TestNG framework
+- Plain `main()` method tests in `test/hris/`
+- Pattern: `check(String testName, boolean condition)` → prints PASS/FAIL
+- Tests call `System.exit(1)` on any failure
+- Tests require a running MySQL server (they call `store.reset()`)
+- Run manually: `java -cp "build/classes;build/test/classes;lib/swingx-all-1.6.5.jar;lib/mysql-connector-j-9.2.0.jar" hris.StaffStoreTest`
+
+---
+
+# 14. Implementation Status Summary
+
+| Module | UI Panel | Backend Store | Database Table | Status |
+|---|---|---|---|---|
+| Authentication | LoginFrame | AuthService, AuthSession | staff.password_hash | ✅ Done |
+| Data Staff | StaffPanel | StaffStore | staff | ✅ Done |
+| Profile | ProfilePanel | StaffStore | staff | ✅ Done |
+| Settings | SettingsPanel | MasterDataStore | master_data | ✅ Done |
+| Change Password | ChangePasswordDialog | StaffStore | staff.password_hash | ✅ Done |
+| Attendance | AttendancePanel (placeholder) | — | — | 🚧 Coming Soon |
+| Leave | LeavePanel (placeholder) | — | — | 🚧 Coming Soon |
+| Overtime | OvertimePanel (placeholder) | — | — | 🚧 Coming Soon |
+| Approval Request | ApprovalPanel (placeholder) | — | — | 🚧 Coming Soon |
+| Dashboard Widgets | — | — | — | ❌ Not built |
+| Reporting | — | — | — | ❌ Not built |
+| Notifications | — | — | — | ❌ Not built |
+| Audit Logging | — | — | — | ❌ Not built |
+
+---
+
+# 15. Future Enhancements
+
+Potential future modules:
+- Attendance tracking (next priority)
+- Leave management (next priority)
+- Overtime management (next priority)
+- Approval workflow (next priority)
+- Staff import (CSV/Excel)
+- Reporting engine (JasperReports / Apache POI)
+- Dashboard statistics widgets
+- Payroll integration
+- Recruitment system
+- Performance appraisal
+- Training management
+- Mobile application
+- Biometric attendance integration
+- Face recognition attendance
+- Multi-company support
+- AI attendance anomaly detection
+
+---
+
+# 16. Risks & Constraints
+
+## Risks
+- ✅ Inaccurate attendance data — mitigated by planned validation rules
+- 🚧 Approval bottlenecks — approval workflow not yet implemented
+- 🚧 User resistance to adoption — limited feature set
+- ❌ Data migration issues — no import functionality
+- ❌ Security vulnerabilities — SHA-256 (not BCrypt), no session timeout
+
+## Mitigation
+- Validation rules on forms
+- Approval routing when implemented
+- User training
+- Backup procedures
+- Security hardening (BCrypt upgrade, session timeout)
+
+---
+
+# 17. Acceptance Criteria
+
+## General Acceptance
+- ✅ Users can authenticate successfully (email + password)
+- ✅ Role permissions enforced correctly (Admin vs Staff menus)
+- ✅ Data saved without corruption (MySQL-backed)
+- ❌ Reports generated accurately (not implemented)
+- ❌ Approval workflows function correctly (not implemented)
+
+## Module Acceptance
+
+### Authentication ✅
+- Login with email/password works
+- Role-based menus show correct modules
+- Password change (self-service and admin reset) works
+
+### Data Staff ✅
+- CRUD operations work correctly (add, edit, delete)
+- Real-time search/filter works properly
+- CSV export produces valid file
+
+### Profile ✅
+- Self-profile displays all fields correctly
+- Reporting manager NIP resolved to name
+
+### Settings ✅
+- Master data categories editable (add, edit, delete)
+- Dropdown values propagate to StaffPanel form fields
+
+### Attendance 🚧
+- Not yet implemented
+
+### Leave 🚧
+- Not yet implemented
+
+### Overtime 🚧
+- Not yet implemented
+
+### Approval Request 🚧
+- Not yet implemented
+
+---
+
+# 18. Conclusion
+
+DeskHR is a simple HRIS desktop application designed for small-scale organizational employee management. The current implementation provides a solid foundation with:
+
+- **Complete authentication** (login, logout, password management, role-based access)
+- **Full staff data management** (CRUD, search, CSV export, password reset)
+- **Self-service profile** viewing for all users
+- **Master data configuration** for dropdown values
+
+Four core modules — Attendance, Leave, Overtime, and Approval Request — remain as placeholder panels and represent the next phase of development. Dashboard widgets, reporting, notifications, and audit logging are planned but not yet started.
+
+The application follows a clean package structure (`auth`, `model`, `store`, `ui`) with MySQL-backed persistence and a Swing-based desktop UI using sidebar + CardLayout navigation. The codebase is well-positioned for incremental module development.
