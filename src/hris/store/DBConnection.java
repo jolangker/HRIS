@@ -75,22 +75,24 @@ public class DBConnection {
                 "  salary            VARCHAR(30)," +
                 "  employment_type   VARCHAR(30)," +
                 "  reporting_manager VARCHAR(20)," +
-                "  username          VARCHAR(50) UNIQUE," +
                 "  password_hash     VARCHAR(255)," +
                 "  role              VARCHAR(20)" +
                 ") ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci"
             );
 
-            // Backward-compatible migration: add auth columns if table exists without them
+            // Backward-compatible migration: remove username, add auth columns and email unique
             try {
-                stmt.executeUpdate("ALTER TABLE staff ADD COLUMN username VARCHAR(50) UNIQUE AFTER reporting_manager");
-            } catch (SQLException ignored) { /* column likely exists */ }
+                stmt.executeUpdate("ALTER TABLE staff DROP COLUMN username");
+            } catch (SQLException ignored) { /* column may not exist */ }
             try {
-                stmt.executeUpdate("ALTER TABLE staff ADD COLUMN password_hash VARCHAR(255) AFTER username");
+                stmt.executeUpdate("ALTER TABLE staff ADD COLUMN password_hash VARCHAR(255) AFTER reporting_manager");
             } catch (SQLException ignored) { /* column likely exists */ }
             try {
                 stmt.executeUpdate("ALTER TABLE staff ADD COLUMN role VARCHAR(20) AFTER password_hash");
             } catch (SQLException ignored) { /* column likely exists */ }
+            try {
+                stmt.executeUpdate("ALTER TABLE staff ADD UNIQUE KEY uq_staff_email (email)");
+            } catch (SQLException ignored) { /* key likely exists */ }
 
             stmt.executeUpdate(
                 "CREATE TABLE IF NOT EXISTS master_data (" +

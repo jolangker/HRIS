@@ -4,6 +4,7 @@
  */
 package hris.ui;
 
+import hris.auth.AuthService;
 import hris.model.MasterData;
 import hris.model.Staff;
 import hris.store.StaffStore;
@@ -50,7 +51,7 @@ public class StaffPanel extends javax.swing.JPanel {
         jTableStaff.getTableHeader().setReorderingAllowed(false);
         jTableStaff.setRowHeight(22);
 
-        jTextFieldSearch.putClientProperty("JTextField.placeholderText", "Search by name, NIP, department, position, username...");
+        jTextFieldSearch.putClientProperty("JTextField.placeholderText", "Search by name, NIP, department, position, email...");
 
         jXDatePickerHireDate.setFormats(new String[]{"yyyy-MM-dd"});
         jXDatePickerBirthDate.setFormats(new String[]{"yyyy-MM-dd"});
@@ -151,6 +152,7 @@ public class StaffPanel extends javax.swing.JPanel {
     private void saveStaff() {
         String nip = jTextFieldNip.getText().trim();
         String name = jTextFieldName.getText().trim();
+        String email = jTextFieldEmail.getText().trim();
 
         if (nip.isEmpty()) {
             JOptionPane.showMessageDialog(this, "NIP is required.", "Validation Error", JOptionPane.ERROR_MESSAGE);
@@ -158,6 +160,10 @@ public class StaffPanel extends javax.swing.JPanel {
         }
         if (name.isEmpty()) {
             JOptionPane.showMessageDialog(this, "Full Name is required.", "Validation Error", JOptionPane.ERROR_MESSAGE);
+            return;
+        }
+        if (email.isEmpty()) {
+            JOptionPane.showMessageDialog(this, "Email is required.", "Validation Error", JOptionPane.ERROR_MESSAGE);
             return;
         }
 
@@ -168,12 +174,18 @@ public class StaffPanel extends javax.swing.JPanel {
                     return;
                 }
             }
+            for (Staff s : store.getAll()) {
+                if (email.equalsIgnoreCase(s.getEmail())) {
+                    JOptionPane.showMessageDialog(this, "Email already exists.", "Validation Error", JOptionPane.ERROR_MESSAGE);
+                    return;
+                }
+            }
         }
 
         Staff staff = new Staff(nip, name);
         staff.setPosition((String) jComboBoxPosition.getSelectedItem());
         staff.setDepartment((String) jComboBoxDepartment.getSelectedItem());
-        staff.setEmail(jTextFieldEmail.getText().trim());
+        staff.setEmail(email);
         staff.setPhone(jTextFieldPhone.getText().trim());
         staff.setHireDate(jXDatePickerHireDate.getDate() != null ? new java.text.SimpleDateFormat("yyyy-MM-dd").format(jXDatePickerHireDate.getDate()) : "");
         staff.setAddress(jTextAreaAddress.getText().trim());
@@ -182,7 +194,6 @@ public class StaffPanel extends javax.swing.JPanel {
         staff.setBirthDate(jXDatePickerBirthDate.getDate() != null ? new java.text.SimpleDateFormat("yyyy-MM-dd").format(jXDatePickerBirthDate.getDate()) : "");
         staff.setSalary(jTextFieldSalary.getText().trim());
         staff.setEmploymentType((String) jComboBoxEmploymentType.getSelectedItem());
-        staff.setUsername(jTextFieldUsername.getText().trim());
         staff.setRole((String) jComboBoxRole.getSelectedItem());
 
         String manager = (String) jComboBoxReportingManager.getSelectedItem();
@@ -192,6 +203,11 @@ public class StaffPanel extends javax.swing.JPanel {
 
         if (isAdding) {
             store.add(staff);
+            String randomPassword = AuthService.generateRandomPassword();
+            store.updatePassword(nip, randomPassword);
+            JOptionPane.showMessageDialog(this,
+                    "User created successfully.\nTemporary password: " + randomPassword + "\nPlease share this password with the user.",
+                    "User Created", JOptionPane.INFORMATION_MESSAGE);
         } else {
             store.update(staff);
         }
@@ -218,7 +234,6 @@ public class StaffPanel extends javax.swing.JPanel {
         jTextFieldSalary.setText("");
         jComboBoxEmploymentType.setSelectedIndex(0);
         jComboBoxReportingManager.setSelectedIndex(0);
-        jTextFieldUsername.setText("");
         jComboBoxRole.setSelectedIndex(0);
     }
 
@@ -240,7 +255,6 @@ public class StaffPanel extends javax.swing.JPanel {
                 jTextFieldSalary.setText(s.getSalary() != null ? s.getSalary() : "");
                 setCombo(jComboBoxEmploymentType, s.getEmploymentType());
                 setReportingManagerCombo(s.getReportingManager());
-                jTextFieldUsername.setText(s.getUsername() != null ? s.getUsername() : "");
                 setCombo(jComboBoxRole, s.getRole());
                 break;
             }
@@ -307,11 +321,11 @@ public class StaffPanel extends javax.swing.JPanel {
             return;
         }
         String nip = (String) tableModel.getValueAt(row, 0);
-        String newPassword = JOptionPane.showInputDialog(this, "Enter new password for " + nip + ":", "Reset Password", JOptionPane.PLAIN_MESSAGE);
-        if (newPassword != null && !newPassword.trim().isEmpty()) {
-            store.updatePassword(nip, newPassword.trim());
-            JOptionPane.showMessageDialog(this, "Password updated successfully.", "Success", JOptionPane.INFORMATION_MESSAGE);
-        }
+        String newPassword = AuthService.generateRandomPassword();
+        store.updatePassword(nip, newPassword);
+        JOptionPane.showMessageDialog(this,
+                "Password reset successfully.\nNew password: " + newPassword + "\nPlease share this password with the user.",
+                "Reset Password", JOptionPane.INFORMATION_MESSAGE);
     }
 
     private void exportToCsv() {
@@ -324,7 +338,7 @@ public class StaffPanel extends javax.swing.JPanel {
         }
         java.io.File file = chooser.getSelectedFile();
         try (java.io.PrintWriter pw = new java.io.PrintWriter(new java.io.OutputStreamWriter(new java.io.FileOutputStream(file), java.nio.charset.StandardCharsets.UTF_8))) {
-            pw.println("NIP,Full Name,Position,Department,Email,Phone,Hire Date,Address,Status,Gender,Birth Date,Salary,Employment Type,Reporting Manager,Username,Role");
+            pw.println("NIP,Full Name,Position,Department,Email,Phone,Hire Date,Address,Status,Gender,Birth Date,Salary,Employment Type,Reporting Manager,Role");
             for (Staff s : store.getAll()) {
                 pw.println(escapeCsv(s.getNip()) + "," +
                         escapeCsv(s.getFullName()) + "," +
@@ -340,7 +354,6 @@ public class StaffPanel extends javax.swing.JPanel {
                         escapeCsv(s.getSalary()) + "," +
                         escapeCsv(s.getEmploymentType()) + "," +
                         escapeCsv(s.getReportingManager()) + "," +
-                        escapeCsv(s.getUsername()) + "," +
                         escapeCsv(s.getRole()));
             }
             JOptionPane.showMessageDialog(this, "Export completed: " + file.getAbsolutePath(), "Export Success", JOptionPane.INFORMATION_MESSAGE);
@@ -410,8 +423,6 @@ public class StaffPanel extends javax.swing.JPanel {
         jComboBoxEmploymentType = new javax.swing.JComboBox<>();
         jLabelReportingManager = new javax.swing.JLabel();
         jComboBoxReportingManager = new javax.swing.JComboBox<>();
-        jLabelUsername = new javax.swing.JLabel();
-        jTextFieldUsername = new javax.swing.JTextField();
         jLabelRole = new javax.swing.JLabel();
         jComboBoxRole = new javax.swing.JComboBox<>();
         jButtonAdd = new javax.swing.JButton();
@@ -437,7 +448,7 @@ public class StaffPanel extends javax.swing.JPanel {
 
         jComboBoxDepartment.setModel(new javax.swing.DefaultComboBoxModel<>(new String[] { "Item 1" }));
 
-        jLabelEmail.setText("Email:");
+        jLabelEmail.setText("Email *:");
 
         jLabelPhone.setText("Phone:");
 
@@ -468,8 +479,6 @@ public class StaffPanel extends javax.swing.JPanel {
         jLabelReportingManager.setText("Reporting Manager:");
 
         jComboBoxReportingManager.setModel(new javax.swing.DefaultComboBoxModel<>(new String[] { "" }));
-
-        jLabelUsername.setText("Username:");
 
         jLabelRole.setText("Role:");
 
@@ -559,12 +568,9 @@ public class StaffPanel extends javax.swing.JPanel {
                                     .addComponent(jComboBoxReportingManager, javax.swing.GroupLayout.PREFERRED_SIZE, 220, javax.swing.GroupLayout.PREFERRED_SIZE)))
                             .addGroup(layout.createSequentialGroup()
                                 .addGroup(layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
-                                    .addComponent(jLabelUsername)
-                                    .addComponent(jTextFieldUsername, javax.swing.GroupLayout.PREFERRED_SIZE, 220, javax.swing.GroupLayout.PREFERRED_SIZE))
-                                .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
-                                .addGroup(layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
                                     .addComponent(jLabelRole)
-                                    .addComponent(jComboBoxRole, javax.swing.GroupLayout.PREFERRED_SIZE, 220, javax.swing.GroupLayout.PREFERRED_SIZE))))
+                                    .addComponent(jComboBoxRole, javax.swing.GroupLayout.PREFERRED_SIZE, 220, javax.swing.GroupLayout.PREFERRED_SIZE))
+                                .addGap(0, 0, Short.MAX_VALUE)))
                         .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
                         .addGroup(layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
                             .addComponent(jButtonAdd, javax.swing.GroupLayout.PREFERRED_SIZE, 100, javax.swing.GroupLayout.PREFERRED_SIZE)
@@ -644,13 +650,9 @@ public class StaffPanel extends javax.swing.JPanel {
                             .addComponent(jComboBoxEmploymentType, javax.swing.GroupLayout.PREFERRED_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.PREFERRED_SIZE)
                             .addComponent(jComboBoxReportingManager, javax.swing.GroupLayout.PREFERRED_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.PREFERRED_SIZE))
                         .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
-                        .addGroup(layout.createParallelGroup(javax.swing.GroupLayout.Alignment.BASELINE)
-                            .addComponent(jLabelUsername)
-                            .addComponent(jLabelRole))
+                        .addComponent(jLabelRole)
                         .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
-                        .addGroup(layout.createParallelGroup(javax.swing.GroupLayout.Alignment.BASELINE)
-                            .addComponent(jTextFieldUsername, javax.swing.GroupLayout.PREFERRED_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.PREFERRED_SIZE)
-                            .addComponent(jComboBoxRole, javax.swing.GroupLayout.PREFERRED_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.PREFERRED_SIZE)))
+                        .addComponent(jComboBoxRole, javax.swing.GroupLayout.PREFERRED_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.PREFERRED_SIZE))
                     .addGroup(layout.createSequentialGroup()
                         .addComponent(jButtonAdd)
                         .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
@@ -697,7 +699,6 @@ public class StaffPanel extends javax.swing.JPanel {
     private javax.swing.JLabel jLabelSalary;
     private javax.swing.JLabel jLabelSearch;
     private javax.swing.JLabel jLabelStatus;
-    private javax.swing.JLabel jLabelUsername;
     private javax.swing.JScrollPane jScrollPaneAddress;
     private javax.swing.JScrollPane jScrollPaneTable;
     private javax.swing.JTable jTableStaff;
@@ -708,7 +709,6 @@ public class StaffPanel extends javax.swing.JPanel {
     private javax.swing.JTextField jTextFieldPhone;
     private javax.swing.JTextField jTextFieldSalary;
     private javax.swing.JTextField jTextFieldSearch;
-    private javax.swing.JTextField jTextFieldUsername;
     private org.jdesktop.swingx.JXDatePicker jXDatePickerBirthDate;
     private org.jdesktop.swingx.JXDatePicker jXDatePickerHireDate;
     // End of variables declaration//GEN-END:variables

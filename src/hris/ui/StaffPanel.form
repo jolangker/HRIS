@@ -106,14 +106,10 @@
                           </Group>
                           <Group type="102" attributes="0">
                               <Group type="103" groupAlignment="0" attributes="0">
-                                  <Component id="jLabelUsername" min="-2" max="-2" attributes="0"/>
-                                  <Component id="jTextFieldUsername" min="-2" pref="220" max="-2" attributes="0"/>
-                              </Group>
-                              <EmptySpace min="-2" pref="6" max="-2" attributes="0"/>
-                              <Group type="103" groupAlignment="0" attributes="0">
                                   <Component id="jLabelRole" min="-2" max="-2" attributes="0"/>
                                   <Component id="jComboBoxRole" min="-2" pref="220" max="-2" attributes="0"/>
                               </Group>
+                              <EmptySpace min="0" pref="0" max="32767" attributes="0"/>
                           </Group>
                       </Group>
                       <EmptySpace min="-2" pref="6" max="-2" attributes="0"/>
@@ -216,12 +212,10 @@
                       </Group>
                       <EmptySpace min="-2" pref="6" max="-2" attributes="0"/>
                       <Group type="103" groupAlignment="2" attributes="0">
-                          <Component id="jLabelUsername" alignment="2" min="-2" max="-2" attributes="0"/>
                           <Component id="jLabelRole" alignment="2" min="-2" max="-2" attributes="0"/>
                       </Group>
                       <EmptySpace min="-2" pref="6" max="-2" attributes="0"/>
                       <Group type="103" groupAlignment="2" attributes="0">
-                          <Component id="jTextFieldUsername" alignment="2" min="-2" max="-2" attributes="0"/>
                           <Component id="jComboBoxRole" alignment="2" min="-2" max="-2" attributes="0"/>
                       </Group>
                   </Group>
@@ -432,13 +426,6 @@
       <AuxValues>
         <AuxValue name="JavaCodeGenerator_TypeParameters" type="java.lang.String" value="&lt;String&gt;"/>
       </AuxValues>
-    </Component>
-    <Component class="javax.swing.JLabel" name="jLabelUsername">
-      <Properties>
-        <Property name="text" type="java.lang.String" value="Username:"/>
-      </Properties>
-    </Component>
-    <Component class="javax.swing.JTextField" name="jTextFieldUsername">
     </Component>
     <Component class="javax.swing.JLabel" name="jLabelRole">
       <Properties>

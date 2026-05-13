@@ -14,11 +14,11 @@ public class StaffStoreTest {
         testSearchByName();
         testSearchByNip();
         testSearchByDepartment();
-        testSearchByUsername();
+        testSearchByEmail();
         testSearchByRole();
         testUpdateStaff();
         testUpdatePassword();
-        testFindByUsername();
+        testFindByEmail();
         testDeleteStaff();
         testGetStaffListForCombo();
 
@@ -107,10 +107,10 @@ public class StaffStoreTest {
         check("getStaffList returns all staff", store.getStaffList().size() == 5);
     }
 
-    private static void testSearchByUsername() {
+    private static void testSearchByEmail() {
         StaffStore store = new StaffStore();
         store.reset();
-        check("search by username finds john.doe", store.search("john.doe").size() == 1);
+        check("search by email finds john.doe", store.search("john.doe@company.com").size() == 1);
     }
 
     private static void testSearchByRole() {
@@ -124,15 +124,15 @@ public class StaffStoreTest {
         StaffStore store = new StaffStore();
         store.reset();
         store.updatePassword("EMP001", "newpass456");
-        Staff s = store.findByUsername("john.doe");
+        Staff s = store.findByEmail("john.doe@company.com");
         check("password hash changed after update", s != null && s.getPasswordHash() != null && !s.getPasswordHash().isEmpty());
     }
 
-    private static void testFindByUsername() {
+    private static void testFindByEmail() {
         StaffStore store = new StaffStore();
         store.reset();
-        Staff s = store.findByUsername("jane.smith");
-        check("findByUsername returns correct staff", s != null && "EMP002".equals(s.getNip()));
-        check("findByUsername returns null for unknown", store.findByUsername("unknown") == null);
+        Staff s = store.findByEmail("jane.smith@company.com");
+        check("findByEmail returns correct staff", s != null && "EMP002".equals(s.getNip()));
+        check("findByEmail returns null for unknown", store.findByEmail("unknown@test.com") == null);
     }
 }

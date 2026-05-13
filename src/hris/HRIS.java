@@ -1,5 +1,6 @@
 package hris;
 
+import hris.ui.LoginFrame;
 import javax.swing.*;
 
 public class HRIS {
@@ -8,7 +9,7 @@ public class HRIS {
             try {
                 UIManager.setLookAndFeel(UIManager.getSystemLookAndFeelClassName());
             } catch (Exception ignored) {}
-            new HRISDashboard().setVisible(true);
+            new LoginFrame().setVisible(true);
         });
     }
 }
