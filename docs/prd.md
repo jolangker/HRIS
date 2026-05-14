@@ -19,14 +19,14 @@ The application aims to reduce manual HR administration, improve data accuracy, 
 - ✅ Centralize employee data
 - ✅ Simplify attendance recording
 - ✅ Digitize leave requests
-- 🚧 Digitize overtime requests
+- ✅ Digitize overtime requests
 - ✅ Provide simple approval workflow
 - ✅ Reduce manual HR administration
 
 ## Success Metrics
 - ✅ Attendance can be recorded digitally
 - ✅ Leave requests can be submitted and approved
-- ❌ Overtime requests can be submitted and approved
+- ✅ Overtime requests can be submitted and approved
 - ✅ Employee data stored centrally
 - ❌ Reports can be generated successfully
 
@@ -41,7 +41,7 @@ The application aims to reduce manual HR administration, improve data accuracy, 
 4. ✅ **Settings (Master Data)** — Manage dropdown values (positions, departments, statuses, genders, employment types, roles, leave types, leave statuses)
 5. ✅ **Attendance** — Clock in/out, auto-status, correction requests, CSV export
 6. ✅ **Leave** — Leave request submission, balance tracking, approval workflow, attendance integration
-7. 🚧 **Overtime** — Placeholder panel only
+7. ✅ **Overtime** — Submission, history, approval via centralized approval
 8. ✅ **Approval Request** — Centralized approval inbox with admin and manager routing for attendance corrections and leave requests
 
 ## Out of Scope (Phase 1)
@@ -77,7 +77,7 @@ Responsibilities:
 - ✅ Change own password
 - ✅ View personal attendance
 - ✅ Submit leave requests (Annual, Sick, Unpaid)
-- 🚧 Submit overtime requests
+- ✅ Submit overtime requests
 - ✅ Track approval status
 - ✅ Request attendance corrections
 
@@ -101,8 +101,8 @@ Responsibilities:
 | Approve Leave | ✅ Yes (all) | ✅ Yes (direct reports only) |
 | View Leave Balances | ✅ Yes (own + all via admin) | ✅ Yes (own only) |
 | Manage Leave Entitlements | ✅ Yes | ❌ No |
-| Submit Overtime | 🚧 Yes | 🚧 Yes |
-| Approve Overtime | 🚧 Yes | 🚧 No |
+| Submit Overtime | ✅ Yes | ✅ Yes |
+| Approve Overtime | ✅ Yes | ✅ No |
 | View Approval Inbox | ✅ Yes | ✅ Assigned Only |
 | Approve / Reject Requests | ✅ Yes | ✅ Assigned Only |
 | View Own Request Status | ✅ Yes | ✅ Yes |
@@ -324,19 +324,18 @@ Manage employee leave requests and balances with centralized approval workflow.
 
 ---
 
-# Module 7: Overtime 🚧
+# Module 7: Overtime ✅
 
-## Objective
 Manage overtime submissions and approvals.
 
-> **Status:** Placeholder panel displaying "Overtime Module - Coming Soon".
-> No database table, no business logic, no UI beyond the placeholder label.
+> **Status:** Implemented. OvertimePanel with My/All Requests tabs, duration auto-calculation, overlap validation, and centralized approval.
 
-### Planned Features (not implemented)
-- Overtime request submission (date, start/end time, reason)
-- Overtime duration validation
-- Approval workflow (reporting manager or admin)
-- Overtime history tracking
+### Functional Requirements
+
+- ✅ Overtime request submission (date, start/end time, reason)
+- ✅ Overtime duration validation
+- ✅ Overtime request approval
+- ✅ Overtime history tracking
 - Statuses: Pending, Approved, Rejected, Cancelled
 
 ---
@@ -362,7 +361,7 @@ Provide centralized workflow approval management.
 
 ### Excluded from V1
 - In-app notifications
-- Overtime request approval (module not yet built)
+- ✅ Overtime request approval (via centralized approval panel)
 - Multi-level approval chains
 - Leave cancellation workflow
 
@@ -617,7 +616,7 @@ src/hris/
     SettingsPanel.java        → Master data management (Admin only)
     AttendancePanel.java      → Attendance records + correction requests + admin form
     LeavePanel.java           → Leave requests, balances, admin management
-    OvertimePanel.java        → Placeholder ("Coming Soon")
+    OvertimePanel.java        → Tabbed request UI (My Requests / All Requests)
     ApprovalPanel.java        → Approval inbox with request-type detail rendering
     ChangePasswordDialog.java → Self-service password change
 
@@ -653,7 +652,7 @@ test/hris/
 | Change Password | ChangePasswordDialog | StaffStore | staff.password_hash | ✅ Done |
 | Attendance | AttendancePanel | AttendanceStore, AttendanceCorrectionStore | attendance, attendance_corrections, config | ✅ Done |
 | Leave | LeavePanel | LeaveStore | leave_requests, leave_balances | ✅ Done |
-| Overtime | OvertimePanel (placeholder) | — | — | 🚧 Coming Soon |
+| Overtime | OvertimePanel (tabbed UI) | OvertimeStore | OvertimeRequest | ✅ Implemented |
 | Approval Request | ApprovalPanel | ApprovalRequestStore, AttendanceStore, LeaveStore | approval_requests, attendance_corrections | ✅ Done |
 | Dashboard Widgets | — | — | — | ❌ Not built |
 | Reporting | — | — | — | ❌ Not built |
@@ -666,7 +665,7 @@ test/hris/
 
 Potential future modules:
 - Enhanced attendance features (biometric integration, face recognition)
-- Overtime management (next priority)
+- ✅ Overtime management
 - Staff import (CSV/Excel)
 - Reporting engine (JasperReports / Apache POI)
 - Dashboard statistics widgets
@@ -748,7 +747,7 @@ Potential future modules:
 - Annual leave balances show entitlement, used, pending, and remaining correctly
 - Admin can update Annual leave entitlement per employee
 
-### Overtime 🚧
+### Overtime ✅
 - Not yet implemented
 
 ### Approval Request ✅
@@ -774,6 +773,6 @@ DeskHR is a simple HRIS desktop application designed for small-scale organizatio
 - **Master data configuration** for dropdown values
 - **Approval workflow** (centralized inbox, manager routing, approve/reject with authorization for attendance corrections and leave requests)
 
-One core module — Overtime — remains as a placeholder panel and represents the next phase of development. Dashboard widgets, reporting, notifications, and audit logging are planned but not yet started.
+Dashboard widgets, reporting, notifications, and audit logging are planned but not yet started.
 
 The application follows a clean package structure (`auth`, `model`, `store`, `ui`) with MySQL-backed persistence and a Swing-based desktop UI using sidebar + CardLayout navigation. The codebase is well-positioned for incremental module development.

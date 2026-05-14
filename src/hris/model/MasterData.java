@@ -43,4 +43,8 @@ public class MasterData {
     public static List<String> getLeaveStatuses() {
         return MasterDataStore.getInstance().getItems("Leave Statuses");
     }
+
+    public static List<String> getOvertimeStatuses() {
+        return MasterDataStore.getInstance().getItems("Overtime Statuses");
+    }
 }

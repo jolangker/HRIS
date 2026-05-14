@@ -10,6 +10,7 @@ import hris.store.ApprovalRequestStore;
 import hris.store.AttendanceCorrectionStore;
 import hris.store.AttendanceStore;
 import hris.store.LeaveStore;
+import hris.store.OvertimeStore;
 import hris.store.StaffStore;
 import hris.ui.*;
 
@@ -28,6 +29,7 @@ public class HRISDashboard extends javax.swing.JFrame {
     private final AttendanceCorrectionStore correctionStore;
     private final ApprovalRequestStore approvalRequestStore;
     private final LeaveStore leaveStore;
+    private final OvertimeStore overtimeStore;
     private final Staff currentUser;
 
     private javax.swing.JLabel clockLabel;
@@ -49,7 +51,8 @@ public class HRISDashboard extends javax.swing.JFrame {
         this.attendanceStore = new AttendanceStore();
         this.correctionStore = new AttendanceCorrectionStore();
         this.leaveStore = new LeaveStore();
-        this.approvalRequestStore = new ApprovalRequestStore(attendanceStore);
+        this.overtimeStore = new OvertimeStore();
+        this.approvalRequestStore = new ApprovalRequestStore(attendanceStore, leaveStore, overtimeStore);
         initComponents();
 
         setTitle("DeskHR Dashboard");
@@ -207,8 +210,8 @@ public class HRISDashboard extends javax.swing.JFrame {
         addModule("Profile", new ProfilePanel(staffStore), sidebarPanel);
         addModule("Attendance", new AttendancePanel(attendanceStore, correctionStore, currentUser), sidebarPanel);
         addModule("Leave", new LeavePanel(leaveStore, currentUser), sidebarPanel);
-        addModule("Overtime", new OvertimePanel(), sidebarPanel);
-        addModule("Approval Request", new ApprovalPanel(approvalRequestStore, attendanceStore, leaveStore, currentUser), sidebarPanel);
+        addModule("Overtime", new OvertimePanel(overtimeStore, currentUser), sidebarPanel);
+        addModule("Approval Request", new ApprovalPanel(approvalRequestStore, attendanceStore, leaveStore, overtimeStore, currentUser), sidebarPanel);
         if (isAdmin) {
             addModule("Settings", new SettingsPanel(), sidebarPanel);
         }

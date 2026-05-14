@@ -3,6 +3,7 @@ package hris.store;
 import hris.model.ApprovalRequest;
 import hris.model.AttendanceCorrection;
 import hris.model.LeaveRequest;
+import hris.model.OvertimeRequest;
 import hris.model.Staff;
 
 import java.sql.Connection;
@@ -19,26 +20,38 @@ public class ApprovalRequestStore {
 
     public static final String TYPE_ATTENDANCE_CORRECTION = "Attendance Correction";
     public static final String TYPE_LEAVE_REQUEST = "Leave Request";
+    public static final String TYPE_OVERTIME_REQUEST = "Overtime Request";
     private static final DateTimeFormatter DT_FMT = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
 
     private final AttendanceStore attendanceStore;
     private final LeaveStore leaveStore;
+    private final OvertimeStore overtimeStore;
 
     public ApprovalRequestStore() {
         this.attendanceStore = new AttendanceStore();
         this.leaveStore = new LeaveStore();
+        this.overtimeStore = new OvertimeStore();
         backfillAttendanceCorrections();
     }
 
     public ApprovalRequestStore(AttendanceStore attendanceStore) {
         this.attendanceStore = attendanceStore;
         this.leaveStore = new LeaveStore();
+        this.overtimeStore = new OvertimeStore();
+        backfillAttendanceCorrections();
+    }
+
+    public ApprovalRequestStore(AttendanceStore attendanceStore, LeaveStore leaveStore, OvertimeStore overtimeStore) {
+        this.attendanceStore = attendanceStore;
+        this.leaveStore = leaveStore;
+        this.overtimeStore = overtimeStore;
         backfillAttendanceCorrections();
     }
 
     ApprovalRequestStore(boolean skipBackfill) {
         this.attendanceStore = new AttendanceStore();
         this.leaveStore = new LeaveStore();
+        this.overtimeStore = new OvertimeStore();
     }
 
     public void createForAttendanceCorrection(Connection conn, long correctionId, String requesterNip) throws SQLException {
@@ -65,6 +78,23 @@ public class ApprovalRequestStore {
         try (PreparedStatement ps = conn.prepareStatement(sql)) {
             ps.setString(1, TYPE_LEAVE_REQUEST);
             ps.setLong(2, leaveRequestId);
+            ps.setString(3, requesterNip);
+            if (requesterManager != null && !requesterManager.isEmpty()) {
+                ps.setString(4, requesterManager);
+            } else {
+                ps.setNull(4, java.sql.Types.VARCHAR);
+            }
+            ps.executeUpdate();
+        }
+    }
+
+    public void createForOvertimeRequest(Connection conn, long overtimeRequestId, String requesterNip) throws SQLException {
+        String requesterManager = resolveReportingManager(conn, requesterNip);
+
+        String sql = "INSERT INTO approval_requests (request_type, reference_id, requester_nip, assigned_approver_nip, status) VALUES (?, ?, ?, ?, 'Pending')";
+        try (PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setString(1, TYPE_OVERTIME_REQUEST);
+            ps.setLong(2, overtimeRequestId);
             ps.setString(3, requesterNip);
             if (requesterManager != null && !requesterManager.isEmpty()) {
                 ps.setString(4, requesterManager);
@@ -221,7 +251,19 @@ public class ApprovalRequestStore {
                 req.setReason(leave.getReason());
                 req.setSummary(buildLeaveRequestSummary(leave));
             }
+        } else if (TYPE_OVERTIME_REQUEST.equals(req.getRequestType())) {
+            OvertimeRequest overtime = overtimeStore.findById(req.getReferenceId());
+            if (overtime != null) {
+                req.setReason(overtime.getReason());
+                req.setSummary(buildOvertimeRequestSummary(overtime));
+            }
         }
+    }
+
+    private String buildOvertimeRequestSummary(OvertimeRequest overtime) {
+        if (overtime == null) return "";
+        return "Overtime: " + overtime.getOvertimeDate() + " " + overtime.getStartTime()
+                + "-" + overtime.getEndTime() + " (" + String.format("%.2f", overtime.getDurationHours()) + " hours)";
     }
 
     private AttendanceCorrection findCorrectionById(long id) {
@@ -317,6 +359,8 @@ public class ApprovalRequestStore {
                 applyAttendanceCorrectionApproval(conn, req.getReferenceId(), reviewedByNip, now);
             } else if (TYPE_LEAVE_REQUEST.equals(req.getRequestType())) {
                 leaveStore.applyApproval(conn, req.getReferenceId(), reviewedByNip, now, reviewerNotes);
+            } else if (TYPE_OVERTIME_REQUEST.equals(req.getRequestType())) {
+                overtimeStore.applyApproval(conn, req.getReferenceId(), reviewedByNip, now, reviewerNotes);
             }
 
             conn.commit();
@@ -364,6 +408,8 @@ public class ApprovalRequestStore {
                 applyAttendanceCorrectionRejection(conn, req.getReferenceId(), reviewedByNip, now);
             } else if (TYPE_LEAVE_REQUEST.equals(req.getRequestType())) {
                 leaveStore.applyRejection(conn, req.getReferenceId(), reviewedByNip, now, reviewerNotes);
+            } else if (TYPE_OVERTIME_REQUEST.equals(req.getRequestType())) {
+                overtimeStore.applyRejection(conn, req.getReferenceId(), reviewedByNip, now, reviewerNotes);
             }
 
             conn.commit();
@@ -416,6 +462,8 @@ public class ApprovalRequestStore {
                 applyAttendanceCorrectionApproval(conn, referenceId, reviewedByNip, now);
             } else if (TYPE_LEAVE_REQUEST.equals(requestType)) {
                 leaveStore.applyApproval(conn, referenceId, reviewedByNip, now, reviewerNotes);
+            } else if (TYPE_OVERTIME_REQUEST.equals(requestType)) {
+                overtimeStore.applyApproval(conn, referenceId, reviewedByNip, now, reviewerNotes);
             }
 
             conn.commit();
@@ -468,6 +516,8 @@ public class ApprovalRequestStore {
                 applyAttendanceCorrectionRejection(conn, referenceId, reviewedByNip, now);
             } else if (TYPE_LEAVE_REQUEST.equals(requestType)) {
                 leaveStore.applyRejection(conn, referenceId, reviewedByNip, now, reviewerNotes);
+            } else if (TYPE_OVERTIME_REQUEST.equals(requestType)) {
+                overtimeStore.applyRejection(conn, referenceId, reviewedByNip, now, reviewerNotes);
             }
 
             conn.commit();

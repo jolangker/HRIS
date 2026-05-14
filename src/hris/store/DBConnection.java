@@ -271,6 +271,79 @@ public class DBConnection {
             try {
                 stmt.executeUpdate("ALTER TABLE leave_balances ADD INDEX idx_leave_balance_nip_year (nip, year)");
             } catch (SQLException ignored) { }
+
+            stmt.executeUpdate(
+                "CREATE TABLE IF NOT EXISTS overtime_requests (" +
+                "  id                BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY," +
+                "  nip               VARCHAR(50)     NOT NULL," +
+                "  overtime_date     DATE            NOT NULL," +
+                "  start_time        VARCHAR(10)     NOT NULL," +
+                "  end_time          VARCHAR(10)     NOT NULL," +
+                "  duration_hours    DECIMAL(5,2)    NOT NULL," +
+                "  reason            TEXT            NOT NULL," +
+                "  status            VARCHAR(50)     NOT NULL DEFAULT 'Pending'," +
+                "  requested_at      TIMESTAMP       DEFAULT CURRENT_TIMESTAMP," +
+                "  reviewed_at       TIMESTAMP       NULL," +
+                "  reviewed_by       VARCHAR(50)     NULL," +
+                "  reviewer_notes    TEXT            NULL," +
+                "  created_at        TIMESTAMP       DEFAULT CURRENT_TIMESTAMP," +
+                "  updated_at        TIMESTAMP       DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP," +
+                "  INDEX idx_overtime_requests_nip (nip)," +
+                "  INDEX idx_overtime_requests_status (status)," +
+                "  INDEX idx_overtime_requests_date (overtime_date)" +
+                ") ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci"
+            );
+
+            // Backward-compatible migrations for overtime_requests table
+            // Clean up pre-existing incompatible columns
+            try {
+                stmt.executeUpdate("ALTER TABLE overtime_requests DROP COLUMN ot_date");
+            } catch (SQLException ignored) { }
+            try {
+                stmt.executeUpdate("ALTER TABLE overtime_requests DROP COLUMN approved_by");
+            } catch (SQLException ignored) { }
+            try {
+                stmt.executeUpdate("ALTER TABLE overtime_requests MODIFY COLUMN start_time VARCHAR(10) NOT NULL");
+            } catch (SQLException ignored) { }
+            try {
+                stmt.executeUpdate("ALTER TABLE overtime_requests MODIFY COLUMN end_time VARCHAR(10) NOT NULL");
+            } catch (SQLException ignored) { }
+            try {
+                stmt.executeUpdate("ALTER TABLE overtime_requests MODIFY COLUMN status VARCHAR(50) NOT NULL DEFAULT 'Pending'");
+            } catch (SQLException ignored) { }
+            try {
+                stmt.executeUpdate("ALTER TABLE overtime_requests MODIFY COLUMN nip VARCHAR(50) NOT NULL");
+            } catch (SQLException ignored) { }
+            try {
+                stmt.executeUpdate("ALTER TABLE overtime_requests MODIFY COLUMN overtime_date DATE NOT NULL");
+            } catch (SQLException ignored) { }
+            try {
+                stmt.executeUpdate("ALTER TABLE overtime_requests ADD COLUMN requested_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP AFTER status");
+            } catch (SQLException ignored) { }
+            try {
+                stmt.executeUpdate("ALTER TABLE overtime_requests ADD COLUMN reviewed_at TIMESTAMP NULL AFTER requested_at");
+            } catch (SQLException ignored) { }
+            try {
+                stmt.executeUpdate("ALTER TABLE overtime_requests ADD COLUMN reviewed_by VARCHAR(50) NULL AFTER reviewed_at");
+            } catch (SQLException ignored) { }
+            try {
+                stmt.executeUpdate("ALTER TABLE overtime_requests ADD COLUMN reviewer_notes TEXT NULL AFTER reviewed_by");
+            } catch (SQLException ignored) { }
+            try {
+                stmt.executeUpdate("ALTER TABLE overtime_requests ADD COLUMN created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP AFTER reviewer_notes");
+            } catch (SQLException ignored) { }
+            try {
+                stmt.executeUpdate("ALTER TABLE overtime_requests ADD COLUMN updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP AFTER created_at");
+            } catch (SQLException ignored) { }
+            try {
+                stmt.executeUpdate("ALTER TABLE overtime_requests ADD INDEX idx_overtime_requests_nip (nip)");
+            } catch (SQLException ignored) { }
+            try {
+                stmt.executeUpdate("ALTER TABLE overtime_requests ADD INDEX idx_overtime_requests_status (status)");
+            } catch (SQLException ignored) { }
+            try {
+                stmt.executeUpdate("ALTER TABLE overtime_requests ADD INDEX idx_overtime_requests_date (overtime_date)");
+            } catch (SQLException ignored) { }
         }
     }
 }

@@ -8,10 +8,12 @@ import hris.model.ApprovalRequest;
 import hris.model.Attendance;
 import hris.model.LeaveBalance;
 import hris.model.LeaveRequest;
+import hris.model.OvertimeRequest;
 import hris.model.Staff;
 import hris.store.ApprovalRequestStore;
 import hris.store.AttendanceStore;
 import hris.store.LeaveStore;
+import hris.store.OvertimeStore;
 
 import javax.swing.*;
 import javax.swing.table.DefaultTableModel;
@@ -27,6 +29,7 @@ public class ApprovalPanel extends javax.swing.JPanel {
     private final ApprovalRequestStore approvalStore;
     private final AttendanceStore attendanceStore;
     private final LeaveStore leaveStore;
+    private final OvertimeStore overtimeStore;
     private final Staff currentUser;
     private final boolean isAdmin;
 
@@ -55,10 +58,11 @@ public class ApprovalPanel extends javax.swing.JPanel {
     /**
      * Creates new form ApprovalPanel
      */
-    public ApprovalPanel(ApprovalRequestStore approvalStore, AttendanceStore attendanceStore, LeaveStore leaveStore, Staff currentUser) {
+    public ApprovalPanel(ApprovalRequestStore approvalStore, AttendanceStore attendanceStore, LeaveStore leaveStore, OvertimeStore overtimeStore, Staff currentUser) {
         this.approvalStore = approvalStore;
         this.attendanceStore = attendanceStore;
         this.leaveStore = leaveStore;
+        this.overtimeStore = overtimeStore;
         this.currentUser = currentUser;
         this.isAdmin = "Admin".equals(currentUser.getRole());
         initComponents();
@@ -255,6 +259,8 @@ public class ApprovalPanel extends javax.swing.JPanel {
             showAttendanceCorrectionDetails(referenceId);
         } else if (ApprovalRequestStore.TYPE_LEAVE_REQUEST.equals(requestType)) {
             showLeaveRequestDetails(referenceId);
+        } else if (ApprovalRequestStore.TYPE_OVERTIME_REQUEST.equals(requestType)) {
+            showOvertimeRequestDetails(referenceId);
         } else {
             detailsArea.setText("No additional details available for this request type.");
         }
@@ -312,6 +318,27 @@ public class ApprovalPanel extends javax.swing.JPanel {
                 }
             }
         }
+        detailsArea.setText(sb.toString());
+        detailsArea.setCaretPosition(0);
+    }
+
+    private void showOvertimeRequestDetails(long overtimeRequestId) {
+        OvertimeRequest overtime = overtimeStore.findById(overtimeRequestId);
+        if (overtime == null) {
+            detailsArea.setText("Overtime request details not found.");
+            return;
+        }
+        StringBuilder sb = new StringBuilder();
+        sb.append("Overtime Request Details:\n");
+        sb.append("Employee NIP: ").append(overtime.getNip() != null ? overtime.getNip() : "-").append("\n");
+        sb.append("Employee Name: ").append(overtime.getFullName() != null ? overtime.getFullName() : "-").append("\n");
+        sb.append("Date: ").append(overtime.getOvertimeDate() != null ? overtime.getOvertimeDate() : "-").append("\n");
+        sb.append("Start Time: ").append(overtime.getStartTime() != null ? overtime.getStartTime() : "-").append("\n");
+        sb.append("End Time: ").append(overtime.getEndTime() != null ? overtime.getEndTime() : "-").append("\n");
+        sb.append("Duration Hours: ").append(String.format("%.2f", overtime.getDurationHours())).append("\n");
+        sb.append("Reason: ").append(overtime.getReason() != null ? overtime.getReason() : "-").append("\n");
+        sb.append("Status: ").append(overtime.getStatus() != null ? overtime.getStatus() : "-").append("\n");
+        sb.append("Reviewer Notes: ").append(overtime.getReviewerNotes() != null ? overtime.getReviewerNotes() : "-").append("\n");
         detailsArea.setText(sb.toString());
         detailsArea.setCaretPosition(0);
     }

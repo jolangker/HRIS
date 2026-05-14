@@ -47,6 +47,7 @@ public class MasterDataStore {
 
         seedCategoryIfMissing("Leave Types", "Annual", "Sick", "Unpaid");
         seedCategoryIfMissing("Leave Statuses", "Pending", "Approved", "Rejected", "Cancelled");
+        seedCategoryIfMissing("Overtime Statuses", "Pending", "Approved", "Rejected", "Cancelled");
     }
 
     private void seedCategory(String category, String... values) {
