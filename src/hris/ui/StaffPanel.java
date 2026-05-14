@@ -63,12 +63,29 @@ public class StaffPanel extends javax.swing.JPanel {
         jComboBoxEmploymentType.setModel(new DefaultComboBoxModel<>(MasterData.getEmploymentTypes().toArray(new String[0])));
         jComboBoxRole.setModel(new DefaultComboBoxModel<>(MasterData.getRoles().toArray(new String[0])));
 
-        applyRoundedButtonStyle(jButtonAdd, new java.awt.Color(59, 130, 246));
-        applyRoundedButtonStyle(jButtonSave, new java.awt.Color(34, 197, 94));
-        applyRoundedButtonStyle(jButtonDelete, new java.awt.Color(239, 68, 68));
-        applyRoundedButtonStyle(jButtonCancel, new java.awt.Color(107, 114, 128));
-        applyRoundedButtonStyle(jButtonResetPassword, new java.awt.Color(245, 158, 11));
-        applyRoundedButtonStyle(jButtonExport, new java.awt.Color(99, 102, 241));
+        AppStyles.stylePrimaryButton(jButtonAdd);
+        AppStyles.styleSuccessButton(jButtonSave);
+        AppStyles.styleDangerButton(jButtonDelete);
+        AppStyles.styleSecondaryButton(jButtonCancel);
+        AppStyles.styleWarningButton(jButtonResetPassword);
+        AppStyles.styleInfoButton(jButtonExport);
+
+        AppStyles.styleTextField(jTextFieldSearch);
+        AppStyles.styleTextField(jTextFieldNip);
+        AppStyles.styleTextField(jTextFieldName);
+        AppStyles.styleTextField(jTextFieldEmail);
+        AppStyles.styleTextField(jTextFieldPhone);
+        AppStyles.styleTextField(jTextFieldSalary);
+        AppStyles.styleTextArea(jTextAreaAddress);
+        AppStyles.styleComboBox(jComboBoxPosition);
+        AppStyles.styleComboBox(jComboBoxDepartment);
+        AppStyles.styleComboBox(jComboBoxStatus);
+        AppStyles.styleComboBox(jComboBoxGender);
+        AppStyles.styleComboBox(jComboBoxEmploymentType);
+        AppStyles.styleComboBox(jComboBoxRole);
+        AppStyles.styleComboBox(jComboBoxReportingManager);
+        AppStyles.styleTable(jTableStaff);
+        AppStyles.styleScrollPane(jScrollPaneTable);
 
         jTextFieldSearch.addKeyListener(new KeyAdapter() {
             @Override
@@ -125,29 +142,6 @@ public class StaffPanel extends javax.swing.JPanel {
         jTextFieldNip.setEditable(false);
         refreshTable(store.getAll());
         refreshReportingManagerCombo();
-    }
-
-    private void applyRoundedButtonStyle(JButton btn, java.awt.Color bgColor) {
-        btn.setBackground(bgColor);
-        btn.setForeground(java.awt.Color.WHITE);
-        btn.setContentAreaFilled(false);
-        btn.setFocusPainted(false);
-        btn.setBorderPainted(false);
-        btn.setOpaque(false);
-        btn.setFont(new java.awt.Font("Segoe UI", java.awt.Font.BOLD, 12));
-        btn.setUI(new javax.swing.plaf.basic.BasicButtonUI() {
-            @Override
-            public void paint(java.awt.Graphics g, javax.swing.JComponent c) {
-                java.awt.Graphics2D g2 = (java.awt.Graphics2D) g.create();
-                g2.setRenderingHint(java.awt.RenderingHints.KEY_ANTIALIASING, java.awt.RenderingHints.VALUE_ANTIALIAS_ON);
-                g2.setColor(bgColor);
-                g2.fillRoundRect(0, 0, c.getWidth() - 1, c.getHeight() - 1, 10, 10);
-                g2.setColor(bgColor.darker());
-                g2.drawRoundRect(0, 0, c.getWidth() - 1, c.getHeight() - 1, 10, 10);
-                g2.dispose();
-                super.paint(g, c);
-            }
-        });
     }
 
     private void saveStaff() {

@@ -30,6 +30,12 @@ public class ChangePasswordDialog extends javax.swing.JDialog {
     private void postInit() {
         getRootPane().setDefaultButton(jButtonSave);
 
+        AppStyles.styleSuccessButton(jButtonSave);
+        AppStyles.styleSecondaryButton(jButtonCancel);
+        AppStyles.stylePasswordField(jPasswordOld);
+        AppStyles.stylePasswordField(jPasswordNew);
+        AppStyles.stylePasswordField(jPasswordConfirm);
+
         jButtonSave.addActionListener(e -> doSave());
         jButtonCancel.addActionListener(e -> dispose());
 

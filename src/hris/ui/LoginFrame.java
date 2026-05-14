@@ -29,6 +29,10 @@ public class LoginFrame extends javax.swing.JFrame {
         setTitle("DeskHR - Login");
         getRootPane().setDefaultButton(jButtonLogin);
 
+        AppStyles.stylePrimaryButton(jButtonLogin);
+        AppStyles.styleTextField(jTextFieldEmail);
+        AppStyles.stylePasswordField(jPasswordField);
+
         jButtonLogin.addActionListener(e -> doLogin());
 
         jPasswordField.addActionListener(e -> doLogin());

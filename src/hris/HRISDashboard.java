@@ -113,23 +113,13 @@ public class HRISDashboard extends javax.swing.JFrame {
         buttonPanel.setAlignmentX(java.awt.Component.CENTER_ALIGNMENT);
 
         clockInBtn = new javax.swing.JButton("Clock In");
-        clockInBtn.setFont(new java.awt.Font("Segoe UI", java.awt.Font.BOLD, 11));
-        clockInBtn.setBackground(new java.awt.Color(34, 197, 94));
-        clockInBtn.setForeground(java.awt.Color.WHITE);
-        clockInBtn.setFocusPainted(false);
-        clockInBtn.setBorderPainted(false);
-        clockInBtn.setContentAreaFilled(false);
-        clockInBtn.setOpaque(true);
+        clockInBtn.setFont(new java.awt.Font(AppStyles.FONT_FAMILY, java.awt.Font.BOLD, 11));
+        AppStyles.styleButton(clockInBtn, AppStyles.SUCCESS);
         clockInBtn.setPreferredSize(new java.awt.Dimension(85, 28));
 
         clockOutBtn = new javax.swing.JButton("Clock Out");
-        clockOutBtn.setFont(new java.awt.Font("Segoe UI", java.awt.Font.BOLD, 11));
-        clockOutBtn.setBackground(new java.awt.Color(239, 68, 68));
-        clockOutBtn.setForeground(java.awt.Color.WHITE);
-        clockOutBtn.setFocusPainted(false);
-        clockOutBtn.setBorderPainted(false);
-        clockOutBtn.setContentAreaFilled(false);
-        clockOutBtn.setOpaque(true);
+        clockOutBtn.setFont(new java.awt.Font(AppStyles.FONT_FAMILY, java.awt.Font.BOLD, 11));
+        AppStyles.styleButton(clockOutBtn, AppStyles.DANGER);
         clockOutBtn.setPreferredSize(new java.awt.Dimension(85, 28));
 
         clockInBtn.addActionListener(e -> {
@@ -198,19 +188,13 @@ public class HRISDashboard extends javax.swing.JFrame {
         hris.model.Attendance today = attendanceStore.getTodayRecord(currentUser.getNip());
         if (today == null || today.getClockIn() == null || today.getClockIn().isEmpty()) {
             clockInBtn.setEnabled(true);
-            clockInBtn.setBackground(new java.awt.Color(34, 197, 94));
             clockOutBtn.setEnabled(false);
-            clockOutBtn.setBackground(new java.awt.Color(148, 163, 184));
         } else if (today.getClockOut() == null || today.getClockOut().isEmpty()) {
             clockInBtn.setEnabled(false);
-            clockInBtn.setBackground(new java.awt.Color(148, 163, 184));
             clockOutBtn.setEnabled(true);
-            clockOutBtn.setBackground(new java.awt.Color(239, 68, 68));
         } else {
             clockInBtn.setEnabled(false);
-            clockInBtn.setBackground(new java.awt.Color(148, 163, 184));
             clockOutBtn.setEnabled(false);
-            clockOutBtn.setBackground(new java.awt.Color(148, 163, 184));
         }
     }
 

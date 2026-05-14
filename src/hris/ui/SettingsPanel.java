@@ -47,10 +47,10 @@ public class SettingsPanel extends javax.swing.JPanel {
 
         javax.swing.JPanel buttonPanel = new javax.swing.JPanel(new java.awt.FlowLayout(java.awt.FlowLayout.LEFT, 6, 6));
 
-        javax.swing.JButton addBtn = makeRoundedButton("Add", new java.awt.Color(59, 130, 246));
-        javax.swing.JButton editBtn = makeRoundedButton("Edit", new java.awt.Color(34, 197, 94));
-        javax.swing.JButton deleteBtn = makeRoundedButton("Delete", new java.awt.Color(239, 68, 68));
-        javax.swing.JButton cancelBtn = makeRoundedButton("Cancel", new java.awt.Color(107, 114, 128));
+        javax.swing.JButton addBtn = AppStyles.makeRoundedButton("Add", AppStyles.PRIMARY);
+        javax.swing.JButton editBtn = AppStyles.makeRoundedButton("Edit", AppStyles.SUCCESS);
+        javax.swing.JButton deleteBtn = AppStyles.makeRoundedButton("Delete", AppStyles.DANGER);
+        javax.swing.JButton cancelBtn = AppStyles.makeRoundedButton("Cancel", AppStyles.SECONDARY);
 
         addBtn.addActionListener(e -> {
             String value = javax.swing.JOptionPane.showInputDialog(SettingsPanel.this,
@@ -133,47 +133,6 @@ public class SettingsPanel extends javax.swing.JPanel {
         for (String item : store.getItems(category)) {
             model.addElement(item);
         }
-    }
-
-    private javax.swing.JButton makeRoundedButton(String text, java.awt.Color bgColor) {
-        javax.swing.JButton btn = new javax.swing.JButton(text) {
-            @Override
-            protected void paintComponent(java.awt.Graphics g) {
-                java.awt.Graphics2D g2 = (java.awt.Graphics2D) g.create();
-                g2.setRenderingHint(java.awt.RenderingHints.KEY_ANTIALIASING, java.awt.RenderingHints.VALUE_ANTIALIAS_ON);
-                g2.setColor(bgColor);
-                g2.fillRoundRect(0, 0, getWidth() - 1, getHeight() - 1, 10, 10);
-                g2.dispose();
-                super.paintComponent(g);
-            }
-
-            @Override
-            protected void paintBorder(java.awt.Graphics g) {
-                java.awt.Graphics2D g2 = (java.awt.Graphics2D) g.create();
-                g2.setRenderingHint(java.awt.RenderingHints.KEY_ANTIALIASING, java.awt.RenderingHints.VALUE_ANTIALIAS_ON);
-                g2.setColor(bgColor.darker());
-                g2.drawRoundRect(0, 0, getWidth() - 1, getHeight() - 1, 10, 10);
-                g2.dispose();
-            }
-
-            @Override
-            public boolean isOpaque() {
-                return false;
-            }
-
-            @Override
-            public void updateUI() {
-                super.updateUI();
-                setContentAreaFilled(false);
-                setFocusPainted(false);
-            }
-        };
-        btn.setBackground(bgColor);
-        btn.setForeground(java.awt.Color.WHITE);
-        btn.setContentAreaFilled(false);
-        btn.setFocusPainted(false);
-        btn.setFont(new java.awt.Font("Segoe UI", java.awt.Font.BOLD, 12));
-        return btn;
     }
 
     /**

@@ -124,32 +124,29 @@ public class AttendancePanel extends javax.swing.JPanel {
         JPanel topBar = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 4));
         topBar.add(new JLabel("Search:"));
         searchField = new JTextField(20);
-        searchField.setFont(new Font("Segoe UI", Font.PLAIN, 13));
+        AppStyles.styleTextField(searchField);
         topBar.add(searchField);
 
         topBar.add(new JLabel("From:"));
         startDateField = new JTextField(10);
-        startDateField.setFont(new Font("Segoe UI", Font.PLAIN, 13));
+        AppStyles.styleTextField(startDateField);
         topBar.add(startDateField);
 
         topBar.add(new JLabel("To:"));
         endDateField = new JTextField(10);
-        endDateField.setFont(new Font("Segoe UI", Font.PLAIN, 13));
+        AppStyles.styleTextField(endDateField);
         topBar.add(endDateField);
 
-        JButton filterBtn = new JButton("Filter");
-        filterBtn.setFont(new Font("Segoe UI", Font.PLAIN, 12));
+        JButton filterBtn = AppStyles.makeRoundedButton("Filter", AppStyles.INFO);
         filterBtn.addActionListener(e -> filterAttendance());
         topBar.add(filterBtn);
 
-        exportCsvBtn = new JButton("Export CSV");
-        exportCsvBtn.setFont(new Font("Segoe UI", Font.PLAIN, 12));
+        exportCsvBtn = AppStyles.makeRoundedButton("Export CSV", AppStyles.WARNING);
         exportCsvBtn.addActionListener(e -> exportCsv());
         topBar.add(exportCsvBtn);
 
         if (isAdmin) {
-            JButton configBtn = new JButton("Office Hours");
-            configBtn.setFont(new Font("Segoe UI", Font.PLAIN, 12));
+            JButton configBtn = AppStyles.makeRoundedButton("Office Hours", AppStyles.SECONDARY);
             configBtn.addActionListener(e -> openConfigDialog());
             topBar.add(configBtn);
         }
@@ -166,9 +163,7 @@ public class AttendancePanel extends javax.swing.JPanel {
         attendanceData = new ArrayList<>();
 
         attendanceTable = new JTable(attendanceTableModel);
-        attendanceTable.setFont(new Font("Segoe UI", Font.PLAIN, 12));
-        attendanceTable.setRowHeight(24);
-        attendanceTable.getTableHeader().setFont(new Font("Segoe UI", Font.BOLD, 12));
+        AppStyles.styleTable(attendanceTable);
         attendanceTable.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
         attendanceTable.removeColumn(attendanceTable.getColumn("ID"));
 
@@ -188,6 +183,7 @@ public class AttendancePanel extends javax.swing.JPanel {
         });
 
         JScrollPane scrollPane = new JScrollPane(attendanceTable);
+        AppStyles.styleScrollPane(scrollPane);
         panel.add(scrollPane, BorderLayout.CENTER);
 
         if (isAdmin) {
@@ -207,7 +203,7 @@ public class AttendancePanel extends javax.swing.JPanel {
         JLabel empLabel = new JLabel("Employee:");
         fieldsPanel.add(empLabel);
         nipCombo = new JComboBox<>();
-        nipCombo.setFont(new Font("Segoe UI", Font.PLAIN, 12));
+        AppStyles.styleComboBox(nipCombo);
         for (String item : store.getAllNips()) {
             nipCombo.addItem(item);
         }
@@ -216,25 +212,25 @@ public class AttendancePanel extends javax.swing.JPanel {
         JLabel dateLabel = new JLabel("Date (yyyy-MM-dd):");
         fieldsPanel.add(dateLabel);
         attDateField = new JTextField(LocalDate.now().format(DateTimeFormatter.ofPattern("yyyy-MM-dd")));
-        attDateField.setFont(new Font("Segoe UI", Font.PLAIN, 12));
+        AppStyles.styleTextField(attDateField);
         fieldsPanel.add(attDateField);
 
         JLabel inLabel = new JLabel("Clock In (HH:mm):");
         fieldsPanel.add(inLabel);
         clockInField = new JTextField();
-        clockInField.setFont(new Font("Segoe UI", Font.PLAIN, 12));
+        AppStyles.styleTextField(clockInField);
         fieldsPanel.add(clockInField);
 
         JLabel outLabel = new JLabel("Clock Out (HH:mm):");
         fieldsPanel.add(outLabel);
         clockOutField = new JTextField();
-        clockOutField.setFont(new Font("Segoe UI", Font.PLAIN, 12));
+        AppStyles.styleTextField(clockOutField);
         fieldsPanel.add(clockOutField);
 
         JLabel statusLabel = new JLabel("Status:");
         fieldsPanel.add(statusLabel);
         statusCombo = new JComboBox<>();
-        statusCombo.setFont(new Font("Segoe UI", Font.PLAIN, 12));
+        AppStyles.styleComboBox(statusCombo);
         for (String s : MasterData.getAttendanceStatuses()) {
             statusCombo.addItem(s);
         }
@@ -243,26 +239,26 @@ public class AttendancePanel extends javax.swing.JPanel {
         JLabel hoursLabel = new JLabel("Work Hours:");
         fieldsPanel.add(hoursLabel);
         workHoursField = new JTextField();
-        workHoursField.setFont(new Font("Segoe UI", Font.PLAIN, 12));
+        AppStyles.styleTextField(workHoursField);
         fieldsPanel.add(workHoursField);
 
         JLabel notesLabel = new JLabel("Notes:");
         notesLabel.setVerticalAlignment(JLabel.TOP);
         fieldsPanel.add(notesLabel);
         notesArea = new JTextArea(2, 20);
-        notesArea.setFont(new Font("Segoe UI", Font.PLAIN, 12));
-        notesArea.setBorder(BorderFactory.createLineBorder(Color.LIGHT_GRAY));
+        AppStyles.styleTextArea(notesArea);
         JScrollPane notesScroll = new JScrollPane(notesArea);
+        AppStyles.styleScrollPane(notesScroll);
         fieldsPanel.add(notesScroll);
 
         panel.add(fieldsPanel, BorderLayout.CENTER);
 
         JPanel buttonPanel = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 4));
 
-        addBtn = makeRoundedButton("Add", new Color(59, 130, 246));
-        saveBtn = makeRoundedButton("Save", new Color(34, 197, 94));
-        deleteBtn = makeRoundedButton("Delete", new Color(239, 68, 68));
-        cancelBtn = makeRoundedButton("Cancel", new Color(107, 114, 128));
+        addBtn = AppStyles.makeRoundedButton("Add", AppStyles.PRIMARY);
+        saveBtn = AppStyles.makeRoundedButton("Save", AppStyles.SUCCESS);
+        deleteBtn = AppStyles.makeRoundedButton("Delete", AppStyles.DANGER);
+        cancelBtn = AppStyles.makeRoundedButton("Cancel", AppStyles.SECONDARY);
 
         saveBtn.setEnabled(false);
         deleteBtn.setEnabled(false);
@@ -351,19 +347,19 @@ public class AttendancePanel extends javax.swing.JPanel {
 
         topBar.add(new JLabel("Filter:"));
         correctionFilterCombo = new JComboBox<>(new String[]{"All", "Pending", "Approved", "Rejected"});
-        correctionFilterCombo.setFont(new Font("Segoe UI", Font.PLAIN, 12));
+        AppStyles.styleComboBox(correctionFilterCombo);
         correctionFilterCombo.addActionListener(e -> filterCorrections());
         topBar.add(correctionFilterCombo);
 
         if (!isAdmin) {
-            newRequestBtn = makeRoundedButton("New Request", new Color(59, 130, 246));
+            newRequestBtn = AppStyles.makeRoundedButton("New Request", AppStyles.PRIMARY);
             newRequestBtn.addActionListener(e -> openCorrectionRequestDialog());
             topBar.add(newRequestBtn);
         }
 
         if (isAdmin) {
-            approveBtn = makeRoundedButton("Approve", new Color(34, 197, 94));
-            rejectBtn = makeRoundedButton("Reject", new Color(239, 68, 68));
+            approveBtn = AppStyles.makeRoundedButton("Approve", AppStyles.SUCCESS);
+            rejectBtn = AppStyles.makeRoundedButton("Reject", AppStyles.DANGER);
             approveBtn.setEnabled(false);
             rejectBtn.setEnabled(false);
 
@@ -424,9 +420,7 @@ public class AttendancePanel extends javax.swing.JPanel {
         correctionData = new ArrayList<>();
 
         correctionTable = new JTable(correctionTableModel);
-        correctionTable.setFont(new Font("Segoe UI", Font.PLAIN, 12));
-        correctionTable.setRowHeight(24);
-        correctionTable.getTableHeader().setFont(new Font("Segoe UI", Font.BOLD, 12));
+        AppStyles.styleTable(correctionTable);
         correctionTable.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
         correctionTable.removeColumn(correctionTable.getColumn("ID"));
         correctionTable.removeColumn(correctionTable.getColumn("NIP"));
@@ -450,6 +444,7 @@ public class AttendancePanel extends javax.swing.JPanel {
         }
 
         JScrollPane scrollPane = new JScrollPane(correctionTable);
+        AppStyles.styleScrollPane(scrollPane);
         panel.add(scrollPane, BorderLayout.CENTER);
 
         return panel;
@@ -466,19 +461,24 @@ public class AttendancePanel extends javax.swing.JPanel {
         dialogPanel.setBorder(BorderFactory.createEmptyBorder(10, 10, 10, 10));
 
         JComboBox<String> recordCombo = new JComboBox<>();
+        AppStyles.styleComboBox(recordCombo);
         for (Attendance a : myRecords) {
             recordCombo.addItem(a.getAttendanceDate() + " | " + (a.getClockIn() != null ? a.getClockIn() : "-") + " | " + a.getStatus());
         }
 
         JTextField reqClockInField = new JTextField();
+        AppStyles.styleTextField(reqClockInField);
         JTextField reqClockOutField = new JTextField();
+        AppStyles.styleTextField(reqClockOutField);
         JComboBox<String> reqStatusCombo = new JComboBox<>();
+        AppStyles.styleComboBox(reqStatusCombo);
         for (String s : MasterData.getAttendanceStatuses()) {
             reqStatusCombo.addItem(s);
         }
         JTextArea reasonArea = new JTextArea(3, 20);
-        reasonArea.setBorder(BorderFactory.createLineBorder(Color.LIGHT_GRAY));
+        AppStyles.styleTextArea(reasonArea);
         JScrollPane reasonScroll = new JScrollPane(reasonArea);
+        AppStyles.styleScrollPane(reasonScroll);
 
         dialogPanel.add(new JLabel("Record:"));
         dialogPanel.add(recordCombo);
@@ -705,10 +705,12 @@ public class AttendancePanel extends javax.swing.JPanel {
 
         dialogPanel.add(new JLabel("Office Start Time:"));
         JTextField startField = new JTextField(currentStart != null ? currentStart : "08:00");
+        AppStyles.styleTextField(startField);
         dialogPanel.add(startField);
 
         dialogPanel.add(new JLabel("Late Tolerance (minutes):"));
         JTextField toleranceField = new JTextField(currentTolerance != null ? currentTolerance : "15");
+        AppStyles.styleTextField(toleranceField);
         dialogPanel.add(toleranceField);
 
         dialogPanel.add(new JLabel("(Format: HH:mm)"));
@@ -761,47 +763,6 @@ public class AttendancePanel extends javax.swing.JPanel {
         } catch (Exception ex) {
             JOptionPane.showMessageDialog(this, "Export failed: " + ex.getMessage(), "Error", JOptionPane.ERROR_MESSAGE);
         }
-    }
-
-    private JButton makeRoundedButton(String text, Color bgColor) {
-        JButton btn = new JButton(text) {
-            @Override
-            protected void paintComponent(Graphics g) {
-                Graphics2D g2 = (Graphics2D) g.create();
-                g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-                g2.setColor(getBackground());
-                g2.fillRoundRect(0, 0, getWidth() - 1, getHeight() - 1, 10, 10);
-                g2.dispose();
-                super.paintComponent(g);
-            }
-
-            @Override
-            protected void paintBorder(Graphics g) {
-                Graphics2D g2 = (Graphics2D) g.create();
-                g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-                g2.setColor(bgColor.darker());
-                g2.drawRoundRect(0, 0, getWidth() - 1, getHeight() - 1, 10, 10);
-                g2.dispose();
-            }
-
-            @Override
-            public boolean isOpaque() {
-                return false;
-            }
-
-            @Override
-            public void updateUI() {
-                super.updateUI();
-                setContentAreaFilled(false);
-                setFocusPainted(false);
-            }
-        };
-        btn.setBackground(bgColor);
-        btn.setForeground(Color.WHITE);
-        btn.setContentAreaFilled(false);
-        btn.setFocusPainted(false);
-        btn.setFont(new Font("Segoe UI", Font.BOLD, 12));
-        return btn;
     }
 
     @SuppressWarnings("unchecked")

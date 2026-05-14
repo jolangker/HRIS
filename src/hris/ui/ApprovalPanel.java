@@ -90,11 +90,13 @@ public class ApprovalPanel extends javax.swing.JPanel {
         JPanel detailsPanel = new JPanel(new BorderLayout(5, 5));
         detailsPanel.setBorder(BorderFactory.createTitledBorder("Request Details"));
         detailsArea = new JTextArea(6, 0);
-        detailsArea.setFont(new Font("Segoe UI", Font.PLAIN, 12));
+        AppStyles.styleTextArea(detailsArea);
         detailsArea.setEditable(false);
         detailsArea.setLineWrap(true);
         detailsArea.setWrapStyleWord(true);
-        detailsPanel.add(new JScrollPane(detailsArea), BorderLayout.CENTER);
+        JScrollPane detailsScroll = new JScrollPane(detailsArea);
+        AppStyles.styleScrollPane(detailsScroll);
+        detailsPanel.add(detailsScroll, BorderLayout.CENTER);
         add(detailsPanel, BorderLayout.SOUTH);
 
         loadTableData();
@@ -113,36 +115,21 @@ public class ApprovalPanel extends javax.swing.JPanel {
         toolbar.add(filterLabel);
 
         state.filterCombo = new JComboBox<>(FILTER_OPTIONS);
-        state.filterCombo.setFont(new Font("Segoe UI", Font.PLAIN, 13));
-        state.filterCombo.setPreferredSize(new Dimension(120, 26));
+        AppStyles.styleComboBox(state.filterCombo);
         state.filterCombo.addActionListener(e -> loadTableData());
         toolbar.add(state.filterCombo);
 
-        state.refreshBtn = new JButton("Refresh");
-        state.refreshBtn.setFont(new Font("Segoe UI", Font.BOLD, 12));
-        state.refreshBtn.setFocusPainted(false);
+        state.refreshBtn = AppStyles.makeRoundedButton("Refresh", AppStyles.SECONDARY);
         state.refreshBtn.addActionListener(e -> loadTableData());
         toolbar.add(state.refreshBtn);
 
         if (actionable) {
-            state.approveBtn = new JButton("Approve");
-            state.approveBtn.setFont(new Font("Segoe UI", Font.BOLD, 12));
-            state.approveBtn.setBackground(new Color(34, 197, 94));
-            state.approveBtn.setForeground(Color.WHITE);
-            state.approveBtn.setFocusPainted(false);
-            state.approveBtn.setOpaque(true);
-            state.approveBtn.setBorderPainted(false);
+            state.approveBtn = AppStyles.makeRoundedButton("Approve", AppStyles.SUCCESS);
             state.approveBtn.setEnabled(false);
             state.approveBtn.addActionListener(e -> onApprove());
             toolbar.add(state.approveBtn);
 
-            state.rejectBtn = new JButton("Reject");
-            state.rejectBtn.setFont(new Font("Segoe UI", Font.BOLD, 12));
-            state.rejectBtn.setBackground(new Color(239, 68, 68));
-            state.rejectBtn.setForeground(Color.WHITE);
-            state.rejectBtn.setFocusPainted(false);
-            state.rejectBtn.setOpaque(true);
-            state.rejectBtn.setBorderPainted(false);
+            state.rejectBtn = AppStyles.makeRoundedButton("Reject", AppStyles.DANGER);
             state.rejectBtn.setEnabled(false);
             state.rejectBtn.addActionListener(e -> onReject());
             toolbar.add(state.rejectBtn);
@@ -158,7 +145,7 @@ public class ApprovalPanel extends javax.swing.JPanel {
         };
 
         state.requestTable = new JTable(state.tableModel);
-        state.requestTable.setFont(new Font("Segoe UI", Font.PLAIN, 12));
+        AppStyles.styleTable(state.requestTable);
         state.requestTable.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
         state.requestTable.setAutoResizeMode(JTable.AUTO_RESIZE_OFF);
         state.requestTable.getColumnModel().getColumn(0).setMinWidth(0);
@@ -186,6 +173,7 @@ public class ApprovalPanel extends javax.swing.JPanel {
         });
 
         JScrollPane scrollPane = new JScrollPane(state.requestTable);
+        AppStyles.styleScrollPane(scrollPane);
         panel.add(scrollPane, BorderLayout.CENTER);
 
         tabs.add(state);

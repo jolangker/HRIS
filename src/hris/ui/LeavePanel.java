@@ -117,9 +117,7 @@ public class LeavePanel extends javax.swing.JPanel {
         JPanel toolbar = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 5));
         toolbar.setBorder(BorderFactory.createEmptyBorder(5, 5, 5, 5));
 
-        JButton newBtn = new JButton("New Leave Request");
-        newBtn.setFont(new Font("Segoe UI", Font.BOLD, 12));
-        newBtn.setFocusPainted(false);
+        JButton newBtn = AppStyles.makeRoundedButton("New Leave Request", AppStyles.PRIMARY);
         newBtn.addActionListener(e -> showNewLeaveDialog());
         toolbar.add(newBtn);
 
@@ -128,14 +126,11 @@ public class LeavePanel extends javax.swing.JPanel {
         toolbar.add(filterLabel);
 
         myStatusFilter = new JComboBox<>(STATUS_OPTIONS);
-        myStatusFilter.setFont(new Font("Segoe UI", Font.PLAIN, 13));
-        myStatusFilter.setPreferredSize(new Dimension(120, 26));
+        AppStyles.styleComboBox(myStatusFilter);
         myStatusFilter.addActionListener(e -> loadMyRequests());
         toolbar.add(myStatusFilter);
 
-        JButton refreshBtn = new JButton("Refresh");
-        refreshBtn.setFont(new Font("Segoe UI", Font.BOLD, 12));
-        refreshBtn.setFocusPainted(false);
+        JButton refreshBtn = AppStyles.makeRoundedButton("Refresh", AppStyles.SECONDARY);
         refreshBtn.addActionListener(e -> loadMyRequests());
         toolbar.add(refreshBtn);
 
@@ -148,7 +143,7 @@ public class LeavePanel extends javax.swing.JPanel {
             }
         };
         myRequestsTable = new JTable(myRequestsModel);
-        myRequestsTable.setFont(new Font("Segoe UI", Font.PLAIN, 12));
+        AppStyles.styleTable(myRequestsTable);
         myRequestsTable.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
         myRequestsTable.setAutoResizeMode(JTable.AUTO_RESIZE_OFF);
         for (int i = 0; i < MY_REQUESTS_COLUMNS.length; i++) {
@@ -158,7 +153,9 @@ public class LeavePanel extends javax.swing.JPanel {
         myRequestsTable.getColumnModel().getColumn(6).setPreferredWidth(130);
         myRequestsTable.getColumnModel().getColumn(8).setPreferredWidth(130);
 
-        panel.add(new JScrollPane(myRequestsTable), BorderLayout.CENTER);
+        JScrollPane myRequestsScroll = new JScrollPane(myRequestsTable);
+        AppStyles.styleScrollPane(myRequestsScroll);
+        panel.add(myRequestsScroll, BorderLayout.CENTER);
         return panel;
     }
 
@@ -175,13 +172,11 @@ public class LeavePanel extends javax.swing.JPanel {
         int currentYear = java.time.LocalDate.now().getYear();
         balanceYearCombo = new JComboBox<>(new Integer[]{currentYear - 1, currentYear, currentYear + 1});
         balanceYearCombo.setSelectedItem(currentYear);
-        balanceYearCombo.setFont(new Font("Segoe UI", Font.PLAIN, 13));
+        AppStyles.styleComboBox(balanceYearCombo);
         balanceYearCombo.addActionListener(e -> loadBalances());
         toolbar.add(balanceYearCombo);
 
-        JButton refreshBtn = new JButton("Refresh");
-        refreshBtn.setFont(new Font("Segoe UI", Font.BOLD, 12));
-        refreshBtn.setFocusPainted(false);
+        JButton refreshBtn = AppStyles.makeRoundedButton("Refresh", AppStyles.SECONDARY);
         refreshBtn.addActionListener(e -> loadBalances());
         toolbar.add(refreshBtn);
 
@@ -194,14 +189,16 @@ public class LeavePanel extends javax.swing.JPanel {
             }
         };
         balanceTable = new JTable(balanceModel);
-        balanceTable.setFont(new Font("Segoe UI", Font.PLAIN, 12));
+        AppStyles.styleTable(balanceTable);
         balanceTable.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
         balanceTable.setAutoResizeMode(JTable.AUTO_RESIZE_OFF);
         for (int i = 0; i < BALANCE_COLUMNS.length; i++) {
             balanceTable.getColumnModel().getColumn(i).setPreferredWidth(140);
         }
 
-        panel.add(new JScrollPane(balanceTable), BorderLayout.CENTER);
+        JScrollPane balanceScroll = new JScrollPane(balanceTable);
+        AppStyles.styleScrollPane(balanceScroll);
+        panel.add(balanceScroll, BorderLayout.CENTER);
         return panel;
     }
 
@@ -216,14 +213,11 @@ public class LeavePanel extends javax.swing.JPanel {
         toolbar.add(filterLabel);
 
         allStatusFilter = new JComboBox<>(STATUS_OPTIONS);
-        allStatusFilter.setFont(new Font("Segoe UI", Font.PLAIN, 13));
-        allStatusFilter.setPreferredSize(new Dimension(120, 26));
+        AppStyles.styleComboBox(allStatusFilter);
         allStatusFilter.addActionListener(e -> loadAllRequests());
         toolbar.add(allStatusFilter);
 
-        JButton refreshBtn = new JButton("Refresh");
-        refreshBtn.setFont(new Font("Segoe UI", Font.BOLD, 12));
-        refreshBtn.setFocusPainted(false);
+        JButton refreshBtn = AppStyles.makeRoundedButton("Refresh", AppStyles.SECONDARY);
         refreshBtn.addActionListener(e -> loadAllRequests());
         toolbar.add(refreshBtn);
 
@@ -236,7 +230,7 @@ public class LeavePanel extends javax.swing.JPanel {
             }
         };
         allRequestsTable = new JTable(allRequestsModel);
-        allRequestsTable.setFont(new Font("Segoe UI", Font.PLAIN, 12));
+        AppStyles.styleTable(allRequestsTable);
         allRequestsTable.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
         allRequestsTable.setAutoResizeMode(JTable.AUTO_RESIZE_OFF);
         for (int i = 0; i < ALL_REQUESTS_COLUMNS.length; i++) {
@@ -247,7 +241,9 @@ public class LeavePanel extends javax.swing.JPanel {
         allRequestsTable.getColumnModel().getColumn(8).setPreferredWidth(130);
         allRequestsTable.getColumnModel().getColumn(10).setPreferredWidth(130);
 
-        panel.add(new JScrollPane(allRequestsTable), BorderLayout.CENTER);
+        JScrollPane allRequestsScroll = new JScrollPane(allRequestsTable);
+        AppStyles.styleScrollPane(allRequestsScroll);
+        panel.add(allRequestsScroll, BorderLayout.CENTER);
         return panel;
     }
 
@@ -263,12 +259,16 @@ public class LeavePanel extends javax.swing.JPanel {
         int currentYear = java.time.LocalDate.now().getYear();
         manageYearCombo = new JComboBox<>(new Integer[]{currentYear - 1, currentYear, currentYear + 1});
         manageYearCombo.setSelectedItem(currentYear);
+        AppStyles.styleComboBox(manageYearCombo);
 
         manageEmployeeCombo = new JComboBox<>();
         refreshEmployeeCombo();
+        AppStyles.styleComboBox(manageEmployeeCombo);
 
         manageLeaveTypeCombo = new JComboBox<>(new String[]{"Annual"});
+        AppStyles.styleComboBox(manageLeaveTypeCombo);
         manageEntitlementField = new JTextField(10);
+        AppStyles.styleTextField(manageEntitlementField);
 
         gbc.gridx = 0; gbc.gridy = 0;
         formPanel.add(new JLabel("Year:"), gbc);
@@ -291,15 +291,11 @@ public class LeavePanel extends javax.swing.JPanel {
         formPanel.add(manageEntitlementField, gbc);
 
         JPanel btnPanel = new JPanel(new FlowLayout(FlowLayout.LEFT));
-        JButton saveBtn = new JButton("Save");
-        saveBtn.setFont(new Font("Segoe UI", Font.BOLD, 12));
-        saveBtn.setFocusPainted(false);
+        JButton saveBtn = AppStyles.makeRoundedButton("Save", AppStyles.SUCCESS);
         saveBtn.addActionListener(e -> saveEntitlement());
         btnPanel.add(saveBtn);
 
-        JButton refreshBtn = new JButton("Refresh");
-        refreshBtn.setFont(new Font("Segoe UI", Font.BOLD, 12));
-        refreshBtn.setFocusPainted(false);
+        JButton refreshBtn = AppStyles.makeRoundedButton("Refresh", AppStyles.SECONDARY);
         refreshBtn.addActionListener(e -> refreshManageBalances());
         btnPanel.add(refreshBtn);
 
@@ -332,6 +328,7 @@ public class LeavePanel extends javax.swing.JPanel {
         gbc.fill = GridBagConstraints.HORIZONTAL;
 
         JComboBox<String> leaveTypeCombo = new JComboBox<>();
+        AppStyles.styleComboBox(leaveTypeCombo);
         List<String> leaveTypes = MasterData.getLeaveTypes();
         for (String t : leaveTypes) {
             leaveTypeCombo.addItem(t);
@@ -339,11 +336,15 @@ public class LeavePanel extends javax.swing.JPanel {
 
         JXDatePicker startPicker = new JXDatePicker();
         startPicker.setFormats(new SimpleDateFormat("yyyy-MM-dd"));
+        startPicker.setFont(new Font(AppStyles.FONT_FAMILY, Font.PLAIN, 13));
         JXDatePicker endPicker = new JXDatePicker();
         endPicker.setFormats(new SimpleDateFormat("yyyy-MM-dd"));
+        endPicker.setFont(new Font(AppStyles.FONT_FAMILY, Font.PLAIN, 13));
         JTextField daysField = new JTextField(10);
         daysField.setEditable(false);
+        AppStyles.styleTextField(daysField);
         JTextArea reasonArea = new JTextArea(4, 30);
+        AppStyles.styleTextArea(reasonArea);
         reasonArea.setLineWrap(true);
         reasonArea.setWrapStyleWord(true);
 
@@ -386,14 +387,14 @@ public class LeavePanel extends javax.swing.JPanel {
         gbc.gridx = 0; gbc.gridy = 4; gbc.weightx = 0;
         form.add(new JLabel("Reason:*"), gbc);
         gbc.gridx = 1; gbc.weightx = 1.0; gbc.fill = GridBagConstraints.BOTH;
-        form.add(new JScrollPane(reasonArea), gbc);
+        JScrollPane reasonScroll = new JScrollPane(reasonArea);
+        AppStyles.styleScrollPane(reasonScroll);
+        form.add(reasonScroll, gbc);
 
         dialog.add(form, BorderLayout.CENTER);
 
         JPanel btnPanel = new JPanel(new FlowLayout(FlowLayout.RIGHT));
-        JButton submitBtn = new JButton("Submit");
-        submitBtn.setFont(new Font("Segoe UI", Font.BOLD, 12));
-        submitBtn.setFocusPainted(false);
+        JButton submitBtn = AppStyles.makeRoundedButton("Submit", AppStyles.PRIMARY);
         submitBtn.addActionListener(e -> {
             String leaveType = (String) leaveTypeCombo.getSelectedItem();
             if (leaveType == null || leaveType.trim().isEmpty()) {
@@ -440,9 +441,7 @@ public class LeavePanel extends javax.swing.JPanel {
         });
         btnPanel.add(submitBtn);
 
-        JButton cancelBtn = new JButton("Cancel");
-        cancelBtn.setFont(new Font("Segoe UI", Font.BOLD, 12));
-        cancelBtn.setFocusPainted(false);
+        JButton cancelBtn = AppStyles.makeRoundedButton("Cancel", AppStyles.SECONDARY);
         cancelBtn.addActionListener(e -> dialog.dispose());
         btnPanel.add(cancelBtn);
 

@@ -30,6 +30,8 @@ public class ProfilePanel extends javax.swing.JPanel {
     }
 
     private void postInit() {
+        AppStyles.styleTitleLabel(jLabelTitle);
+
         Staff currentUser = AuthSession.getInstance().getCurrentUser();
         if (currentUser != null) {
             loadProfile(currentUser.getNip());
