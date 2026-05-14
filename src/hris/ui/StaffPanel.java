@@ -124,6 +124,7 @@ public class StaffPanel extends javax.swing.JPanel {
 
         jTextFieldNip.setEditable(false);
         refreshTable(store.getAll());
+        refreshReportingManagerCombo();
     }
 
     private void applyRoundedButtonStyle(JButton btn, java.awt.Color bgColor) {
