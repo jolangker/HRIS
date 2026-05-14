@@ -6,6 +6,7 @@ import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.sql.Statement;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
@@ -21,72 +22,49 @@ public class AttendanceCorrectionStore {
     public void submit(AttendanceCorrection c) {
         Connection conn = DBConnection.getConnection();
         String sql = "INSERT INTO attendance_corrections (attendance_id, nip, current_clock_in, current_clock_out, current_status, requested_clock_in, requested_clock_out, requested_status, reason, status) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'Pending')";
-        try (PreparedStatement ps = conn.prepareStatement(sql)) {
-            ps.setString(1, c.getAttendanceId());
-            ps.setString(2, c.getNip());
-            ps.setString(3, c.getCurrentClockIn());
-            ps.setString(4, c.getCurrentClockOut());
-            ps.setString(5, c.getCurrentStatus());
-            ps.setString(6, c.getRequestedClockIn());
-            ps.setString(7, c.getRequestedClockOut());
-            ps.setString(8, c.getRequestedStatus());
-            ps.setString(9, c.getReason());
-            ps.executeUpdate();
-        } catch (SQLException e) {
-            throw new RuntimeException("Failed to submit correction", e);
-        }
-    }
-
-    public void approve(int id, String reviewedByNip) {
-        Connection conn = DBConnection.getConnection();
-        AttendanceCorrection c = findById(id);
-        if (c == null) {
-            throw new IllegalArgumentException("Correction not found");
-        }
-
         try {
             conn.setAutoCommit(false);
-
-            String now = LocalDateTime.now().format(DT_FMT);
-
-            String updateCorrectionSql = "UPDATE attendance_corrections SET status = 'Approved', reviewed_at = ?, reviewed_by = ? WHERE id = ?";
-            try (PreparedStatement ps = conn.prepareStatement(updateCorrectionSql)) {
-                ps.setString(1, now);
-                ps.setString(2, reviewedByNip);
-                ps.setInt(3, id);
+            long correctionId;
+            try (PreparedStatement ps = conn.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS)) {
+                ps.setString(1, c.getAttendanceId());
+                ps.setString(2, c.getNip());
+                ps.setString(3, c.getCurrentClockIn());
+                ps.setString(4, c.getCurrentClockOut());
+                ps.setString(5, c.getCurrentStatus());
+                ps.setString(6, c.getRequestedClockIn());
+                ps.setString(7, c.getRequestedClockOut());
+                ps.setString(8, c.getRequestedStatus());
+                ps.setString(9, c.getReason());
                 ps.executeUpdate();
+                try (ResultSet rs = ps.getGeneratedKeys()) {
+                    if (rs.next()) {
+                        correctionId = rs.getLong(1);
+                    } else {
+                        throw new SQLException("Failed to retrieve generated correction id");
+                    }
+                }
             }
 
-            String updateAttendanceSql = "UPDATE attendance SET clock_in = ?, clock_out = ?, status = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?";
-            try (PreparedStatement ps = conn.prepareStatement(updateAttendanceSql)) {
-                ps.setString(1, c.getRequestedClockIn() != null && !c.getRequestedClockIn().isEmpty() ? c.getRequestedClockIn() : c.getCurrentClockIn());
-                ps.setString(2, c.getRequestedClockOut() != null && !c.getRequestedClockOut().isEmpty() ? c.getRequestedClockOut() : c.getCurrentClockOut());
-                ps.setString(3, c.getRequestedStatus() != null && !c.getRequestedStatus().isEmpty() ? c.getRequestedStatus() : c.getCurrentStatus());
-                ps.setString(4, c.getAttendanceId());
-                ps.executeUpdate();
-            }
+            ApprovalRequestStore approvalStore = new ApprovalRequestStore(true);
+            approvalStore.createForAttendanceCorrection(conn, correctionId, c.getNip());
 
             conn.commit();
         } catch (SQLException e) {
             try { conn.rollback(); } catch (SQLException ignored) {}
-            throw new RuntimeException("Failed to approve correction", e);
+            throw new RuntimeException("Failed to submit correction", e);
         } finally {
             try { conn.setAutoCommit(true); } catch (SQLException ignored) {}
         }
     }
 
+    public void approve(int id, String reviewedByNip) {
+        ApprovalRequestStore approvalRequestStore = new ApprovalRequestStore();
+        approvalRequestStore.approveByReference(ApprovalRequestStore.TYPE_ATTENDANCE_CORRECTION, id, reviewedByNip, null);
+    }
+
     public void reject(int id, String reviewedByNip) {
-        Connection conn = DBConnection.getConnection();
-        String now = LocalDateTime.now().format(DT_FMT);
-        String sql = "UPDATE attendance_corrections SET status = 'Rejected', reviewed_at = ?, reviewed_by = ? WHERE id = ?";
-        try (PreparedStatement ps = conn.prepareStatement(sql)) {
-            ps.setString(1, now);
-            ps.setString(2, reviewedByNip);
-            ps.setInt(3, id);
-            ps.executeUpdate();
-        } catch (SQLException e) {
-            throw new RuntimeException("Failed to reject correction", e);
-        }
+        ApprovalRequestStore approvalRequestStore = new ApprovalRequestStore();
+        approvalRequestStore.rejectByReference(ApprovalRequestStore.TYPE_ATTENDANCE_CORRECTION, id, reviewedByNip, null);
     }
 
     public AttendanceCorrection findById(int id) {

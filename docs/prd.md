@@ -19,7 +19,7 @@ The application aims to reduce manual HR administration, improve data accuracy, 
 - ✅ Centralize employee data
 - ✅ Simplify attendance recording
 - 🚧 Digitize leave and overtime requests
-- 🚧 Provide simple approval workflow
+- ✅ Provide simple approval workflow
 - ✅ Reduce manual HR administration
 
 ## Success Metrics
@@ -41,7 +41,7 @@ The application aims to reduce manual HR administration, improve data accuracy, 
 5. ✅ **Attendance** — Clock in/out, auto-status, correction requests, CSV export
 6. 🚧 **Leave** — Placeholder panel only
 7. 🚧 **Overtime** — Placeholder panel only
-8. 🚧 **Approval Request** — Placeholder panel only
+8. ✅ **Approval Request** — Centralized approval inbox with admin and manager routing for attendance corrections
 
 ## Out of Scope (Phase 1)
 - Payroll processing
@@ -64,7 +64,7 @@ The application aims to reduce manual HR administration, improve data accuracy, 
 Responsibilities:
 - ✅ Manage employee records (CRUD)
 - ✅ Monitor attendance
-- 🚧 Approve leave and overtime requests
+- ✅ Approve attendance correction requests (and future leave/overtime requests)
 - ✅ Configure organizational data (Settings / Master Data)
 - ❌ Generate reports
 - ✅ Manage user accounts and permissions (reset password, assign roles)
@@ -76,7 +76,7 @@ Responsibilities:
 - ✅ View personal attendance
 - 🚧 Submit leave requests
 - 🚧 Submit overtime requests
-- 🚧 Track approval status
+- ✅ Track approval status
 - ✅ Request attendance corrections
 
 ---
@@ -99,6 +99,9 @@ Responsibilities:
 | Approve Leave | 🚧 Yes | 🚧 No |
 | Submit Overtime | 🚧 Yes | 🚧 Yes |
 | Approve Overtime | 🚧 Yes | 🚧 No |
+| View Approval Inbox | ✅ Yes | ✅ Assigned Only |
+| Approve / Reject Requests | ✅ Yes | ✅ Assigned Only |
+| View Own Request Status | ✅ Yes | ✅ Yes |
 | View Reports | ❌ No | ❌ No |
 
 ---
@@ -304,20 +307,26 @@ Manage overtime submissions and approvals.
 
 ---
 
-# Module 8: Approval Request 🚧
+# Module 8: Approval Request ✅
 
 ## Objective
 Provide centralized workflow approval management.
 
-> **Status:** Placeholder panel displaying "Approval Request Module - Coming Soon".
-> No database table, no business logic, no UI beyond the placeholder label.
+> **Status:** Implemented for attendance correction requests.
+> Generic `approval_requests` table with request-type-specific side effects.
 
-### Planned Features (not implemented)
+### Implemented Features
 - Unified approval inbox for admins and reporting managers
-- Approve / Reject actions
+- Approve / Reject actions with store-level authorization
 - Automatic routing to reporting manager (fallback to admin)
-- Approval history with timestamps and audit trail
+- Approval history with timestamps and reviewer notes
+- Synchronization between `approval_requests` and `attendance_corrections`
+- Backfill for existing attendance corrections
+
+### Excluded from V1
 - In-app notifications
+- Leave and overtime request submission (modules not yet built)
+- Multi-level approval chains
 
 ---
 
@@ -566,7 +575,7 @@ test/hris/
 | Attendance | AttendancePanel | AttendanceStore, AttendanceCorrectionStore | attendance, attendance_corrections, config | ✅ Done |
 | Leave | LeavePanel (placeholder) | — | — | 🚧 Coming Soon |
 | Overtime | OvertimePanel (placeholder) | — | — | 🚧 Coming Soon |
-| Approval Request | ApprovalPanel (placeholder) | — | — | 🚧 Coming Soon |
+| Approval Request | ApprovalPanel | ApprovalRequestStore, AttendanceStore | approval_requests, attendance_corrections | ✅ Done |
 | Dashboard Widgets | — | — | — | ❌ Not built |
 | Reporting | — | — | — | ❌ Not built |
 | Notifications | — | — | — | ❌ Not built |
@@ -600,14 +609,14 @@ Potential future modules:
 
 ## Risks
 - ✅ Inaccurate attendance data — mitigated by validation rules on clock in/out
-- 🚧 Approval bottlenecks — approval workflow not yet implemented
+- ✅ Approval bottlenecks — mitigated by direct-manager routing with admin fallback
 - 🚧 User resistance to adoption — limited feature set
 - ❌ Data migration issues — no import functionality
 - ❌ Security vulnerabilities — SHA-256 (not BCrypt), no session timeout
 
 ## Mitigation
 - Validation rules on forms
-- Approval routing when implemented
+- Approval routing with direct-manager assignment and admin fallback
 - User training
 - Backup procedures
 - Security hardening (BCrypt upgrade, session timeout)
@@ -656,8 +665,14 @@ Potential future modules:
 ### Overtime 🚧
 - Not yet implemented
 
-### Approval Request 🚧
-- Not yet implemented
+### Approval Request ✅
+- Generic `approval_requests` table with direct-manager routing
+- Admin can view and approve/reject all requests
+- Staff managers can view and approve/reject only directly assigned requests
+- Requesters can track their own submitted request statuses
+- Attendance correction approvals update the original `attendance` row
+- Rejections update both `approval_requests` and `attendance_corrections` without touching `attendance`
+- Idempotent backfill for existing corrections
 
 ---
 
@@ -670,7 +685,8 @@ DeskHR is a simple HRIS desktop application designed for small-scale organizatio
 - **Attendance tracking** (clock in/out, auto-status detection, correction requests, CSV export)
 - **Self-service profile** viewing for all users
 - **Master data configuration** for dropdown values
+- **Approval workflow** (centralized inbox, manager routing, approve/reject with authorization)
 
-Three core modules — Leave, Overtime, and Approval Request — remain as placeholder panels and represent the next phase of development. Dashboard widgets, reporting, notifications, and audit logging are planned but not yet started.
+Two core modules — Leave and Overtime — remain as placeholder panels and represent the next phase of development. Dashboard widgets, reporting, notifications, and audit logging are planned but not yet started.
 
 The application follows a clean package structure (`auth`, `model`, `store`, `ui`) with MySQL-backed persistence and a Swing-based desktop UI using sidebar + CardLayout navigation. The codebase is well-positioned for incremental module development.

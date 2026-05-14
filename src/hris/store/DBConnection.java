@@ -174,6 +174,25 @@ public class DBConnection {
                 "  reviewed_by        VARCHAR(50)     NULL" +
                 ") ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci"
             );
+
+            stmt.executeUpdate(
+                "CREATE TABLE IF NOT EXISTS approval_requests (" +
+                "  id                    BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY," +
+                "  request_type          VARCHAR(50)  NOT NULL," +
+                "  reference_id          BIGINT UNSIGNED NOT NULL," +
+                "  requester_nip         VARCHAR(50)  NOT NULL," +
+                "  assigned_approver_nip VARCHAR(50)  NULL," +
+                "  status                VARCHAR(50)  NOT NULL DEFAULT 'Pending'," +
+                "  requested_at          TIMESTAMP DEFAULT CURRENT_TIMESTAMP," +
+                "  reviewed_at           TIMESTAMP NULL," +
+                "  reviewed_by           VARCHAR(50) NULL," +
+                "  reviewer_notes        TEXT NULL," +
+                "  INDEX idx_approval_status (status)," +
+                "  INDEX idx_approval_requester (requester_nip)," +
+                "  INDEX idx_approval_assignee (assigned_approver_nip)," +
+                "  UNIQUE KEY uq_approval_reference (request_type, reference_id)" +
+                ") ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci"
+            );
         }
     }
 }
