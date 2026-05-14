@@ -397,6 +397,45 @@ public class AttendanceStore {
         return list;
     }
 
+    public int countTodayByStatus(String status) {
+        String todayStr = LocalDate.now().format(DATE_FMT);
+        Connection conn = DBConnection.getConnection();
+        String sql = "SELECT COUNT(*) FROM attendance WHERE attendance_date = ? AND status = ?";
+        try (PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setString(1, todayStr);
+            ps.setString(2, status);
+            try (ResultSet rs = ps.executeQuery()) {
+                if (rs.next()) {
+                    return rs.getInt(1);
+                }
+            }
+        } catch (SQLException e) {
+            throw new RuntimeException("Failed to count today's attendance by status", e);
+        }
+        return 0;
+    }
+
+    public List<Attendance> getRecentToday(int limit) {
+        String todayStr = LocalDate.now().format(DATE_FMT);
+        List<Attendance> list = new ArrayList<>();
+        Connection conn = DBConnection.getConnection();
+        String sql = "SELECT a.id, a.nip, a.attendance_date, a.clock_in, a.clock_out, a.status, a.work_hours, a.notes, s.full_name FROM attendance a LEFT JOIN staff s ON a.nip = s.nip WHERE a.attendance_date = ? ORDER BY a.clock_in DESC LIMIT ?";
+        try (PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setString(1, todayStr);
+            ps.setInt(2, limit);
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    Attendance att = mapRow(rs);
+                    att.setStaffFullName(rs.getString("full_name"));
+                    list.add(att);
+                }
+            }
+        } catch (SQLException e) {
+            throw new RuntimeException("Failed to get recent today attendance", e);
+        }
+        return list;
+    }
+
     public void reset() {
         Connection conn = DBConnection.getConnection();
         try (PreparedStatement ps = conn.prepareStatement("DELETE FROM attendance_corrections")) {

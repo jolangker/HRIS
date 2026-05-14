@@ -436,6 +436,52 @@ public class LeaveStore {
         }
     }
 
+    public int countPending() {
+        Connection conn = DBConnection.getConnection();
+        try (PreparedStatement ps = conn.prepareStatement("SELECT COUNT(*) FROM leave_requests WHERE status = 'Pending'");
+             ResultSet rs = ps.executeQuery()) {
+            if (rs.next()) {
+                return rs.getInt(1);
+            }
+        } catch (SQLException e) {
+            throw new RuntimeException("Failed to count pending leave", e);
+        }
+        return 0;
+    }
+
+    public int countPendingForNip(String nip) {
+        Connection conn = DBConnection.getConnection();
+        try (PreparedStatement ps = conn.prepareStatement("SELECT COUNT(*) FROM leave_requests WHERE status = 'Pending' AND nip = ?")) {
+            ps.setString(1, nip);
+            try (ResultSet rs = ps.executeQuery()) {
+                if (rs.next()) {
+                    return rs.getInt(1);
+                }
+            }
+        } catch (SQLException e) {
+            throw new RuntimeException("Failed to count pending leave for NIP", e);
+        }
+        return 0;
+    }
+
+    public List<LeaveRequest> getUpcomingApprovedForNip(String nip, int limit) {
+        List<LeaveRequest> list = new ArrayList<>();
+        Connection conn = DBConnection.getConnection();
+        String sql = "SELECT l.*, s.full_name, reviewer.full_name AS reviewer_name FROM leave_requests l LEFT JOIN staff s ON l.nip = s.nip LEFT JOIN staff reviewer ON l.reviewed_by = reviewer.nip WHERE l.nip = ? AND l.status = 'Approved' AND l.start_date >= CURDATE() ORDER BY l.start_date ASC LIMIT ?";
+        try (PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setString(1, nip);
+            ps.setInt(2, limit);
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    list.add(mapRow(rs));
+                }
+            }
+        } catch (SQLException e) {
+            throw new RuntimeException("Failed to get upcoming approved leave", e);
+        }
+        return list;
+    }
+
     public void reset() {
         Connection conn = DBConnection.getConnection();
         try (PreparedStatement ps = conn.prepareStatement("DELETE FROM leave_requests")) {

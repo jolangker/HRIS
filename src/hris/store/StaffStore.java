@@ -203,6 +203,32 @@ public class StaffStore {
         return list;
     }
 
+    public int countAll() {
+        Connection conn = DBConnection.getConnection();
+        try (PreparedStatement ps = conn.prepareStatement("SELECT COUNT(*) FROM staff");
+             ResultSet rs = ps.executeQuery()) {
+            if (rs.next()) {
+                return rs.getInt(1);
+            }
+        } catch (SQLException e) {
+            throw new RuntimeException("Failed to count staff", e);
+        }
+        return 0;
+    }
+
+    public int countActive() {
+        Connection conn = DBConnection.getConnection();
+        try (PreparedStatement ps = conn.prepareStatement("SELECT COUNT(*) FROM staff WHERE status = 'Active'");
+             ResultSet rs = ps.executeQuery()) {
+            if (rs.next()) {
+                return rs.getInt(1);
+            }
+        } catch (SQLException e) {
+            throw new RuntimeException("Failed to count active staff", e);
+        }
+        return 0;
+    }
+
     public List<Staff> getStaffList() {
         return getAll();
     }
