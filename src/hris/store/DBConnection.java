@@ -103,6 +103,77 @@ public class DBConnection {
                 "  UNIQUE KEY uq_category_value (category, value)" +
                 ") ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci"
             );
+
+            stmt.executeUpdate(
+                "CREATE TABLE IF NOT EXISTS config (" +
+                "  config_key   VARCHAR(100) PRIMARY KEY," +
+                "  config_value VARCHAR(255) NOT NULL" +
+                ") ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci"
+            );
+
+            stmt.executeUpdate(
+                "CREATE TABLE IF NOT EXISTS attendance (" +
+                "  id               BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY," +
+                "  nip              VARCHAR(50)    NOT NULL," +
+                "  attendance_date  DATE           NOT NULL," +
+                "  clock_in         VARCHAR(10)," +
+                "  clock_out        VARCHAR(10)," +
+                "  status           VARCHAR(50)," +
+                "  work_hours       VARCHAR(10)," +
+                "  notes            TEXT," +
+                "  created_at       TIMESTAMP DEFAULT CURRENT_TIMESTAMP," +
+                "  updated_at       TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP," +
+                "  UNIQUE KEY uk_attendance (nip, attendance_date)" +
+                ") ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci"
+            );
+
+            // Backward-compatible migration for attendance table
+            try {
+                stmt.executeUpdate("ALTER TABLE attendance ADD COLUMN attendance_date DATE AFTER nip");
+            } catch (SQLException ignored) { }
+            try {
+                stmt.executeUpdate("ALTER TABLE attendance ADD COLUMN clock_in VARCHAR(10) AFTER attendance_date");
+            } catch (SQLException ignored) { }
+            try {
+                stmt.executeUpdate("ALTER TABLE attendance ADD COLUMN clock_out VARCHAR(10) AFTER clock_in");
+            } catch (SQLException ignored) { }
+            try {
+                stmt.executeUpdate("ALTER TABLE attendance ADD COLUMN status VARCHAR(50) AFTER clock_out");
+            } catch (SQLException ignored) { }
+            try {
+                stmt.executeUpdate("ALTER TABLE attendance ADD COLUMN work_hours VARCHAR(10) AFTER status");
+            } catch (SQLException ignored) { }
+            try {
+                stmt.executeUpdate("ALTER TABLE attendance ADD COLUMN notes TEXT AFTER work_hours");
+            } catch (SQLException ignored) { }
+            try {
+                stmt.executeUpdate("ALTER TABLE attendance ADD COLUMN created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP AFTER notes");
+            } catch (SQLException ignored) { }
+            try {
+                stmt.executeUpdate("ALTER TABLE attendance ADD COLUMN updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP AFTER created_at");
+            } catch (SQLException ignored) { }
+            try {
+                stmt.executeUpdate("ALTER TABLE attendance ADD UNIQUE KEY uk_attendance (nip, attendance_date)");
+            } catch (SQLException ignored) { }
+
+            stmt.executeUpdate(
+                "CREATE TABLE IF NOT EXISTS attendance_corrections (" +
+                "  id                 BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY," +
+                "  attendance_id      BIGINT UNSIGNED NOT NULL," +
+                "  nip                VARCHAR(50)     NOT NULL," +
+                "  current_clock_in   VARCHAR(10)," +
+                "  current_clock_out  VARCHAR(10)," +
+                "  current_status     VARCHAR(50)," +
+                "  requested_clock_in VARCHAR(10)," +
+                "  requested_clock_out VARCHAR(10)," +
+                "  requested_status   VARCHAR(50)," +
+                "  reason             TEXT            NOT NULL," +
+                "  status             VARCHAR(50)     DEFAULT 'Pending'," +
+                "  requested_at       TIMESTAMP       DEFAULT CURRENT_TIMESTAMP," +
+                "  reviewed_at        TIMESTAMP       NULL," +
+                "  reviewed_by        VARCHAR(50)     NULL" +
+                ") ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci"
+            );
         }
     }
 }

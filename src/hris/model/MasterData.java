@@ -27,4 +27,12 @@ public class MasterData {
     public static List<String> getRoles() {
         return MasterDataStore.getInstance().getItems("Roles");
     }
+
+    public static List<String> getAttendanceStatuses() {
+        return MasterDataStore.getInstance().getItems("Attendance Statuses");
+    }
+
+    public static List<String> getCorrectionStatuses() {
+        return MasterDataStore.getInstance().getItems("Correction Statuses");
+    }
 }
