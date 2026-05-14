@@ -25,23 +25,28 @@ public class MasterDataStore {
 
     private void seedIfEmpty() {
         Connection conn = DBConnection.getConnection();
+        boolean tableEmpty;
         try (PreparedStatement ps = conn.prepareStatement("SELECT COUNT(*) FROM master_data");
              ResultSet rs = ps.executeQuery()) {
-            if (rs.next() && rs.getInt(1) > 0) {
-                return;
-            }
+            rs.next();
+            tableEmpty = rs.getInt(1) == 0;
         } catch (SQLException e) {
             throw new RuntimeException("Failed to check master_data table", e);
         }
 
-        seedCategory("Positions", "Manager", "HR Officer", "Developer", "Accountant", "Marketing Lead", "Staff", "Senior Developer", "Director");
-        seedCategory("Departments", "IT", "HR", "Finance", "Marketing", "Operations", "Sales");
-        seedCategory("Statuses", "Active", "Inactive");
-        seedCategory("Genders", "Male", "Female");
-        seedCategory("Employment Types", "Full-Time", "Part-Time", "Probation", "Contract", "Intern");
-        seedCategory("Roles", "Admin", "Staff");
-        seedCategory("Attendance Statuses", "Present", "Late", "Absent", "Leave");
-        seedCategory("Correction Statuses", "Pending", "Approved", "Rejected");
+        if (tableEmpty) {
+            seedCategory("Positions", "Manager", "HR Officer", "Developer", "Accountant", "Marketing Lead", "Staff", "Senior Developer", "Director");
+            seedCategory("Departments", "IT", "HR", "Finance", "Marketing", "Operations", "Sales");
+            seedCategory("Statuses", "Active", "Inactive");
+            seedCategory("Genders", "Male", "Female");
+            seedCategory("Employment Types", "Full-Time", "Part-Time", "Probation", "Contract", "Intern");
+            seedCategory("Roles", "Admin", "Staff");
+            seedCategory("Attendance Statuses", "Present", "Late", "Absent", "Leave");
+            seedCategory("Correction Statuses", "Pending", "Approved", "Rejected");
+        }
+
+        seedCategoryIfMissing("Leave Types", "Annual", "Sick", "Unpaid");
+        seedCategoryIfMissing("Leave Statuses", "Pending", "Approved", "Rejected", "Cancelled");
     }
 
     private void seedCategory(String category, String... values) {
@@ -56,6 +61,40 @@ public class MasterDataStore {
             }
         } catch (SQLException e) {
             throw new RuntimeException("Failed to seed master_data", e);
+        }
+    }
+
+    private void seedCategoryIfMissing(String category, String... values) {
+        Connection conn = DBConnection.getConnection();
+        String checkSql = "SELECT COUNT(*) FROM master_data WHERE category = ? AND value = ?";
+        String insertSql = "INSERT INTO master_data (category, value, sort_order) VALUES (?, ?, ?)";
+        try (PreparedStatement checkPs = conn.prepareStatement(checkSql);
+             PreparedStatement insertPs = conn.prepareStatement(insertSql)) {
+            for (int i = 0; i < values.length; i++) {
+                checkPs.setString(1, category);
+                checkPs.setString(2, values[i]);
+                try (ResultSet rs = checkPs.executeQuery()) {
+                    rs.next();
+                    if (rs.getInt(1) == 0) {
+                        int maxSort = 0;
+                        String maxSql = "SELECT COALESCE(MAX(sort_order), -1) + 1 FROM master_data WHERE category = ?";
+                        try (PreparedStatement maxPs = conn.prepareStatement(maxSql)) {
+                            maxPs.setString(1, category);
+                            try (ResultSet maxRs = maxPs.executeQuery()) {
+                                if (maxRs.next()) {
+                                    maxSort = maxRs.getInt(1);
+                                }
+                            }
+                        }
+                        insertPs.setString(1, category);
+                        insertPs.setString(2, values[i]);
+                        insertPs.setInt(3, maxSort + i);
+                        insertPs.executeUpdate();
+                    }
+                }
+            }
+        } catch (SQLException e) {
+            throw new RuntimeException("Failed to seed missing master_data category", e);
         }
     }
 

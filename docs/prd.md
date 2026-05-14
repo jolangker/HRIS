@@ -18,13 +18,14 @@ The application aims to reduce manual HR administration, improve data accuracy, 
 ## Product Goals
 - ✅ Centralize employee data
 - ✅ Simplify attendance recording
-- 🚧 Digitize leave and overtime requests
+- ✅ Digitize leave requests
+- 🚧 Digitize overtime requests
 - ✅ Provide simple approval workflow
 - ✅ Reduce manual HR administration
 
 ## Success Metrics
 - ✅ Attendance can be recorded digitally
-- ❌ Leave requests can be submitted and approved
+- ✅ Leave requests can be submitted and approved
 - ❌ Overtime requests can be submitted and approved
 - ✅ Employee data stored centrally
 - ❌ Reports can be generated successfully
@@ -37,11 +38,11 @@ The application aims to reduce manual HR administration, improve data accuracy, 
 1. ✅ **Authentication & Session Management** — Login/logout, password hashing, session singleton
 2. ✅ **Data Staff** — Full CRUD, real-time search, CSV export, password reset
 3. ✅ **Profile** — Read-only self-profile display for both Admin and Staff
-4. ✅ **Settings (Master Data)** — Manage dropdown values (positions, departments, statuses, genders, employment types, roles)
+4. ✅ **Settings (Master Data)** — Manage dropdown values (positions, departments, statuses, genders, employment types, roles, leave types, leave statuses)
 5. ✅ **Attendance** — Clock in/out, auto-status, correction requests, CSV export
-6. 🚧 **Leave** — Placeholder panel only
+6. ✅ **Leave** — Leave request submission, balance tracking, approval workflow, attendance integration
 7. 🚧 **Overtime** — Placeholder panel only
-8. ✅ **Approval Request** — Centralized approval inbox with admin and manager routing for attendance corrections
+8. ✅ **Approval Request** — Centralized approval inbox with admin and manager routing for attendance corrections and leave requests
 
 ## Out of Scope (Phase 1)
 - Payroll processing
@@ -64,8 +65,9 @@ The application aims to reduce manual HR administration, improve data accuracy, 
 Responsibilities:
 - ✅ Manage employee records (CRUD)
 - ✅ Monitor attendance
-- ✅ Approve attendance correction requests (and future leave/overtime requests)
+- ✅ Approve attendance correction requests and leave requests
 - ✅ Configure organizational data (Settings / Master Data)
+- ✅ Manage Annual leave entitlements
 - ❌ Generate reports
 - ✅ Manage user accounts and permissions (reset password, assign roles)
 
@@ -74,7 +76,7 @@ Responsibilities:
 - ✅ View personal profile
 - ✅ Change own password
 - ✅ View personal attendance
-- 🚧 Submit leave requests
+- ✅ Submit leave requests (Annual, Sick, Unpaid)
 - 🚧 Submit overtime requests
 - ✅ Track approval status
 - ✅ Request attendance corrections
@@ -95,8 +97,10 @@ Responsibilities:
 | View Settings (Master Data) | ✅ Yes | ❌ No (menu hidden) |
 | View Attendance | ✅ Yes | ✅ Self Only |
 | Manage Attendance | ✅ Yes | ❌ No |
-| Submit Leave | 🚧 Yes | 🚧 Yes |
-| Approve Leave | 🚧 Yes | 🚧 No |
+| Submit Leave | ✅ Yes (own only) | ✅ Yes (own only) |
+| Approve Leave | ✅ Yes (all) | ✅ Yes (direct reports only) |
+| View Leave Balances | ✅ Yes (own + all via admin) | ✅ Yes (own only) |
+| Manage Leave Entitlements | ✅ Yes | ❌ No |
 | Submit Overtime | 🚧 Yes | 🚧 Yes |
 | Approve Overtime | 🚧 Yes | 🚧 No |
 | View Approval Inbox | ✅ Yes | ✅ Assigned Only |
@@ -272,21 +276,51 @@ Track employee attendance and working hours.
 
 ---
 
-# Module 6: Leave 🚧
+# Module 6: Leave ✅
 
 ## Objective
-Manage employee leave requests and balances.
+Manage employee leave requests and balances with centralized approval workflow.
 
-> **Status:** Placeholder panel displaying "Leave Module - Coming Soon".
-> No database table, no business logic, no UI beyond the placeholder label.
+> **Status:** Fully implemented with MySQL-backed persistence, balance tracking, attendance integration, and approval workflow.
 
-### Planned Features (not implemented)
-- Leave types (Annual, Sick, Unpaid)
-- Leave balance tracking
-- Leave request submission with date range and reason
-- Approval workflow via reporting manager or admin
-- Leave calendar view
-- Leave cancellation
+### Implemented Features
+
+#### 5.20 Leave Request Submission ✅
+- **My Requests** tab with status filter (All / Pending / Approved / Rejected)
+- "New Leave Request" dialog with:
+  - Leave type dropdown: Annual, Sick, Unpaid (from `MasterData`)
+  - Start / End date pickers (`JXDatePicker`)
+  - Auto-calculated total days (inclusive calendar days)
+  - Reason text area
+- Validation: required fields, end date >= start date, overlapping detection
+- Annual leave requires sufficient balance; Sick and Unpaid bypass balance checks
+
+#### 5.21 Leave Balance Tracking ✅
+- **Balances** tab with year selector
+- Displays: Entitlement, Used, Pending, Remaining per leave type
+- Annual leave default entitlement: 12 days per employee per year
+- Balance rows created lazily on first view or submission
+- Pending requests increase `pending_days`; approved requests move to `used_days`; rejected requests release `pending_days`
+
+#### 5.22 Admin Leave Management ✅
+- **All Requests** tab (Admin only): view all leave requests with filters
+- **Manage Balances** tab (Admin only): update entitlement days per employee per year per leave type
+
+#### 5.23 Approval Workflow Integration ✅
+- Submitted leave creates a row in `approval_requests` with type "Leave Request"
+- Direct-manager routing using `staff.reporting_manager` (fallback to admin-only if null)
+- Approval/rejection handled centrally via **Approval Request** panel
+- Approved leave automatically creates `attendance` rows with status `Leave`
+- Rejected leave updates status without creating attendance rows
+- Approval blocked if attendance already has clock-in/out for the date
+
+### Data Model
+- **`leave_requests`** — id, nip, leave_type, start_date, end_date, total_days, reason, status, requested_at, reviewed_at, reviewed_by, reviewer_notes, timestamps
+- **`leave_balances`** — id, nip, leave_type, year, entitlement_days, used_days, pending_days, timestamps
+
+### Master Data
+- New category: **Leave Types** — Annual, Sick, Unpaid
+- New category: **Leave Statuses** — Pending, Approved, Rejected, Cancelled
 
 ---
 
@@ -312,7 +346,7 @@ Manage overtime submissions and approvals.
 ## Objective
 Provide centralized workflow approval management.
 
-> **Status:** Implemented for attendance correction requests.
+> **Status:** Implemented for attendance correction requests and leave requests.
 > Generic `approval_requests` table with request-type-specific side effects.
 
 ### Implemented Features
@@ -320,13 +354,17 @@ Provide centralized workflow approval management.
 - Approve / Reject actions with store-level authorization
 - Automatic routing to reporting manager (fallback to admin)
 - Approval history with timestamps and reviewer notes
-- Synchronization between `approval_requests` and `attendance_corrections`
+- Synchronization between `approval_requests` and type-specific tables (`attendance_corrections`, `leave_requests`)
 - Backfill for existing attendance corrections
+- Leave request details rendered in panel: employee info, dates, reason, balance snapshot
+- Attendance row creation on leave approval
+- Block approval when attendance has clock-in/out
 
 ### Excluded from V1
 - In-app notifications
-- Leave and overtime request submission (modules not yet built)
+- Overtime request approval (module not yet built)
 - Multi-level approval chains
+- Leave cancellation workflow
 
 ---
 
@@ -492,6 +530,40 @@ Provide centralized workflow approval management.
 | `value` | VARCHAR | UNIQUE(category, value) |
 | `sort_order` | INT | |
 
+### `leave_requests` (Auto-created by DBConnection)
+
+| Column | Type | Constraints |
+|---|---|---|
+| `id` | BIGINT UNSIGNED AUTO_INCREMENT | PRIMARY KEY |
+| `nip` | VARCHAR(50) | NOT NULL, INDEX |
+| `leave_type` | VARCHAR(50) | NOT NULL |
+| `start_date` | DATE | NOT NULL |
+| `end_date` | DATE | NOT NULL |
+| `total_days` | DECIMAL(5,2) | NOT NULL |
+| `reason` | TEXT | NOT NULL |
+| `status` | VARCHAR(50) | DEFAULT 'Pending', INDEX |
+| `requested_at` | TIMESTAMP | DEFAULT CURRENT_TIMESTAMP |
+| `reviewed_at` | TIMESTAMP | NULL |
+| `reviewed_by` | VARCHAR(50) | NULL |
+| `reviewer_notes` | TEXT | NULL |
+| `created_at` | TIMESTAMP | DEFAULT CURRENT_TIMESTAMP |
+| `updated_at` | TIMESTAMP | ON UPDATE CURRENT_TIMESTAMP |
+
+### `leave_balances` (Auto-created by DBConnection)
+
+| Column | Type | Constraints |
+|---|---|---|
+| `id` | BIGINT UNSIGNED AUTO_INCREMENT | PRIMARY KEY |
+| `nip` | VARCHAR(50) | NOT NULL |
+| `leave_type` | VARCHAR(50) | NOT NULL |
+| `year` | INT | NOT NULL |
+| `entitlement_days` | DECIMAL(5,2) | DEFAULT 0 |
+| `used_days` | DECIMAL(5,2) | DEFAULT 0 |
+| `pending_days` | DECIMAL(5,2) | DEFAULT 0 |
+| `created_at` | TIMESTAMP | DEFAULT CURRENT_TIMESTAMP |
+| `updated_at` | TIMESTAMP | ON UPDATE CURRENT_TIMESTAMP |
+| | | UNIQUE(nip, leave_type, year), INDEX(nip, year) |
+
 ## Seed Data
 
 ### Staff (5 records)
@@ -502,7 +574,7 @@ Provide centralized workflow approval management.
 - EMP005: Charlie Lee (Staff, Marketing Lead, Marketing, no manager)
 - All passwords: `password123` (SHA-256 hashed)
 
-### Master Data (8 categories)
+### Master Data (10 categories)
 - Positions: Manager, HR Officer, Developer, Accountant, Marketing Lead, Staff, Senior Developer, Director
 - Departments: IT, HR, Finance, Marketing, Operations, Sales
 - Statuses: Active, Inactive
@@ -511,6 +583,8 @@ Provide centralized workflow approval management.
 - Roles: Admin, Staff
 - Attendance Statuses: Present, Late, Absent, Leave
 - Correction Statuses: Pending, Approved, Rejected
+- Leave Types: Annual, Sick, Unpaid
+- Leave Statuses: Pending, Approved, Rejected, Cancelled
 
 ---
 
@@ -526,21 +600,25 @@ src/hris/
   model/
     Attendance.java            → POJO (attendance fields)
     AttendanceCorrection.java  → POJO (correction request fields)
+    LeaveRequest.java          → POJO (leave request fields)
+    LeaveBalance.java          → POJO (leave balance fields)
   store/
     DBConnection.java         → MySQL connection manager + table auto-creation
     StaffStore.java           → Staff CRUD + search + password mgmt
     MasterDataStore.java      → Reference data CRUD (singleton)
     AttendanceStore.java      → Attendance CRUD + clock in/out + auto-calc
     AttendanceCorrectionStore.java → Correction submit/approve/reject
+    LeaveStore.java           → Leave submit/balance/approval/rejection + attendance integration
+    ApprovalRequestStore.java → Centralized approval inbox + routing + side effects
   ui/
     LoginFrame.java           → Email/password login screen
     StaffPanel.java           → Staff CRUD, search, CSV export (Admin only)
     ProfilePanel.java         → Read-only self-profile (both roles)
     SettingsPanel.java        → Master data management (Admin only)
     AttendancePanel.java      → Attendance records + correction requests + admin form
-    LeavePanel.java           → Placeholder ("Coming Soon")
+    LeavePanel.java           → Leave requests, balances, admin management
     OvertimePanel.java        → Placeholder ("Coming Soon")
-    ApprovalPanel.java        → Placeholder ("Coming Soon")
+    ApprovalPanel.java        → Approval inbox with request-type detail rendering
     ChangePasswordDialog.java → Self-service password change
 
 test/hris/
@@ -548,6 +626,7 @@ test/hris/
     MasterDataStoreTest.java       → MasterData CRUD tests (plain main())
     AttendanceStoreTest.java       → Attendance clock/CRUD/calc tests (26 tests)
     AttendanceCorrectionStoreTest.java → Correction submit/approve/reject tests (12 tests)
+    LeaveStoreTest.java            → Leave CRUD + balance + approval/rejection tests (24 tests)
 ```
 
 ---
@@ -573,9 +652,9 @@ test/hris/
 | Settings | SettingsPanel | MasterDataStore | master_data | ✅ Done |
 | Change Password | ChangePasswordDialog | StaffStore | staff.password_hash | ✅ Done |
 | Attendance | AttendancePanel | AttendanceStore, AttendanceCorrectionStore | attendance, attendance_corrections, config | ✅ Done |
-| Leave | LeavePanel (placeholder) | — | — | 🚧 Coming Soon |
+| Leave | LeavePanel | LeaveStore | leave_requests, leave_balances | ✅ Done |
 | Overtime | OvertimePanel (placeholder) | — | — | 🚧 Coming Soon |
-| Approval Request | ApprovalPanel | ApprovalRequestStore, AttendanceStore | approval_requests, attendance_corrections | ✅ Done |
+| Approval Request | ApprovalPanel | ApprovalRequestStore, AttendanceStore, LeaveStore | approval_requests, attendance_corrections | ✅ Done |
 | Dashboard Widgets | — | — | — | ❌ Not built |
 | Reporting | — | — | — | ❌ Not built |
 | Notifications | — | — | — | ❌ Not built |
@@ -587,9 +666,7 @@ test/hris/
 
 Potential future modules:
 - Enhanced attendance features (biometric integration, face recognition)
-- Leave management (next priority)
 - Overtime management (next priority)
-- Approval workflow (next priority)
 - Staff import (CSV/Excel)
 - Reporting engine (JasperReports / Apache POI)
 - Dashboard statistics widgets
@@ -629,8 +706,8 @@ Potential future modules:
 - ✅ Users can authenticate successfully (email + password)
 - ✅ Role permissions enforced correctly (Admin vs Staff menus)
 - ✅ Data saved without corruption (MySQL-backed)
+- ✅ Approval workflows function correctly (attendance corrections and leave requests)
 - ❌ Reports generated accurately (not implemented)
-- ❌ Approval workflows function correctly (not implemented)
 
 ## Module Acceptance
 
@@ -659,8 +736,17 @@ Potential future modules:
 - Admin can manage all records; Staff see own records
 - Date range search and CSV export work
 
-### Leave 🚧
-- Not yet implemented
+### Leave ✅
+- Users can submit Annual, Sick, and Unpaid leave requests for themselves
+- Annual leave requires and consumes available balance (default 12 days/year)
+- Sick and Unpaid leave bypass balance checks
+- Submitted leave appears in requester’s history and Approval Request panel
+- Direct manager can approve/reject assigned leave; admin can approve/reject all leave
+- Requester cannot approve their own leave (unless they are admin)
+- Approved leave creates attendance rows with status `Leave`
+- Existing attendance with clock-in/out blocks leave approval
+- Annual leave balances show entitlement, used, pending, and remaining correctly
+- Admin can update Annual leave entitlement per employee
 
 ### Overtime 🚧
 - Not yet implemented
@@ -683,10 +769,11 @@ DeskHR is a simple HRIS desktop application designed for small-scale organizatio
 - **Complete authentication** (login, logout, password management, role-based access)
 - **Full staff data management** (CRUD, search, CSV export, password reset)
 - **Attendance tracking** (clock in/out, auto-status detection, correction requests, CSV export)
+- **Leave management** (request submission, balance tracking, approval workflow, attendance integration)
 - **Self-service profile** viewing for all users
 - **Master data configuration** for dropdown values
-- **Approval workflow** (centralized inbox, manager routing, approve/reject with authorization)
+- **Approval workflow** (centralized inbox, manager routing, approve/reject with authorization for attendance corrections and leave requests)
 
-Two core modules — Leave and Overtime — remain as placeholder panels and represent the next phase of development. Dashboard widgets, reporting, notifications, and audit logging are planned but not yet started.
+One core module — Overtime — remains as a placeholder panel and represents the next phase of development. Dashboard widgets, reporting, notifications, and audit logging are planned but not yet started.
 
 The application follows a clean package structure (`auth`, `model`, `store`, `ui`) with MySQL-backed persistence and a Swing-based desktop UI using sidebar + CardLayout navigation. The codebase is well-positioned for incremental module development.

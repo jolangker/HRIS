@@ -193,6 +193,84 @@ public class DBConnection {
                 "  UNIQUE KEY uq_approval_reference (request_type, reference_id)" +
                 ") ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci"
             );
+
+            stmt.executeUpdate(
+                "CREATE TABLE IF NOT EXISTS leave_requests (" +
+                "  id           BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY," +
+                "  nip          VARCHAR(50)  NOT NULL," +
+                "  leave_type   VARCHAR(50)  NOT NULL," +
+                "  start_date   DATE         NOT NULL," +
+                "  end_date     DATE         NOT NULL," +
+                "  total_days   DECIMAL(5,2) NOT NULL," +
+                "  reason       TEXT         NOT NULL," +
+                "  status       VARCHAR(50)  NOT NULL DEFAULT 'Pending'," +
+                "  requested_at TIMESTAMP    DEFAULT CURRENT_TIMESTAMP," +
+                "  reviewed_at  TIMESTAMP    NULL," +
+                "  reviewed_by  VARCHAR(50)  NULL," +
+                "  reviewer_notes TEXT      NULL," +
+                "  created_at   TIMESTAMP    DEFAULT CURRENT_TIMESTAMP," +
+                "  updated_at   TIMESTAMP    DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP," +
+                "  INDEX idx_leave_requests_nip (nip)," +
+                "  INDEX idx_leave_requests_status (status)," +
+                "  INDEX idx_leave_requests_dates (start_date, end_date)" +
+                ") ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci"
+            );
+
+            stmt.executeUpdate(
+                "CREATE TABLE IF NOT EXISTS leave_balances (" +
+                "  id                BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY," +
+                "  nip               VARCHAR(50)  NOT NULL," +
+                "  leave_type        VARCHAR(50)  NOT NULL," +
+                "  year              INT          NOT NULL," +
+                "  entitlement_days  DECIMAL(5,2) NOT NULL DEFAULT 0," +
+                "  used_days         DECIMAL(5,2) NOT NULL DEFAULT 0," +
+                "  pending_days      DECIMAL(5,2) NOT NULL DEFAULT 0," +
+                "  created_at        TIMESTAMP    DEFAULT CURRENT_TIMESTAMP," +
+                "  updated_at        TIMESTAMP    DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP," +
+                "  UNIQUE KEY uq_leave_balance (nip, leave_type, year)," +
+                "  INDEX idx_leave_balance_nip_year (nip, year)" +
+                ") ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci"
+            );
+
+            // Backward-compatible migration for leave_requests table
+            try {
+                stmt.executeUpdate("ALTER TABLE leave_requests ADD COLUMN total_days DECIMAL(5,2) NOT NULL DEFAULT 0 AFTER end_date");
+            } catch (SQLException ignored) { }
+            try {
+                stmt.executeUpdate("ALTER TABLE leave_requests ADD COLUMN requested_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP AFTER status");
+            } catch (SQLException ignored) { }
+            try {
+                stmt.executeUpdate("ALTER TABLE leave_requests ADD COLUMN reviewed_at TIMESTAMP NULL AFTER requested_at");
+            } catch (SQLException ignored) { }
+            try {
+                stmt.executeUpdate("ALTER TABLE leave_requests ADD COLUMN reviewed_by VARCHAR(50) NULL AFTER reviewed_at");
+            } catch (SQLException ignored) { }
+            try {
+                stmt.executeUpdate("ALTER TABLE leave_requests ADD COLUMN reviewer_notes TEXT NULL AFTER reviewed_by");
+            } catch (SQLException ignored) { }
+            try {
+                stmt.executeUpdate("ALTER TABLE leave_requests ADD COLUMN created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP AFTER reviewer_notes");
+            } catch (SQLException ignored) { }
+            try {
+                stmt.executeUpdate("ALTER TABLE leave_requests ADD COLUMN updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP AFTER created_at");
+            } catch (SQLException ignored) { }
+            try {
+                stmt.executeUpdate("ALTER TABLE leave_requests ADD INDEX idx_leave_requests_nip (nip)");
+            } catch (SQLException ignored) { }
+            try {
+                stmt.executeUpdate("ALTER TABLE leave_requests ADD INDEX idx_leave_requests_status (status)");
+            } catch (SQLException ignored) { }
+            try {
+                stmt.executeUpdate("ALTER TABLE leave_requests ADD INDEX idx_leave_requests_dates (start_date, end_date)");
+            } catch (SQLException ignored) { }
+
+            // Backward-compatible migration for leave_balances table
+            try {
+                stmt.executeUpdate("ALTER TABLE leave_balances ADD UNIQUE KEY uq_leave_balance (nip, leave_type, year)");
+            } catch (SQLException ignored) { }
+            try {
+                stmt.executeUpdate("ALTER TABLE leave_balances ADD INDEX idx_leave_balance_nip_year (nip, year)");
+            } catch (SQLException ignored) { }
         }
     }
 }

@@ -35,4 +35,12 @@ public class MasterData {
     public static List<String> getCorrectionStatuses() {
         return MasterDataStore.getInstance().getItems("Correction Statuses");
     }
+
+    public static List<String> getLeaveTypes() {
+        return MasterDataStore.getInstance().getItems("Leave Types");
+    }
+
+    public static List<String> getLeaveStatuses() {
+        return MasterDataStore.getInstance().getItems("Leave Statuses");
+    }
 }

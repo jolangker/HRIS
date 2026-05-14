@@ -9,6 +9,7 @@ import hris.model.Staff;
 import hris.store.ApprovalRequestStore;
 import hris.store.AttendanceCorrectionStore;
 import hris.store.AttendanceStore;
+import hris.store.LeaveStore;
 import hris.store.StaffStore;
 import hris.ui.*;
 
@@ -26,6 +27,7 @@ public class HRISDashboard extends javax.swing.JFrame {
     private final AttendanceStore attendanceStore;
     private final AttendanceCorrectionStore correctionStore;
     private final ApprovalRequestStore approvalRequestStore;
+    private final LeaveStore leaveStore;
     private final Staff currentUser;
 
     private javax.swing.JLabel clockLabel;
@@ -46,6 +48,7 @@ public class HRISDashboard extends javax.swing.JFrame {
         this.staffStore = new StaffStore();
         this.attendanceStore = new AttendanceStore();
         this.correctionStore = new AttendanceCorrectionStore();
+        this.leaveStore = new LeaveStore();
         this.approvalRequestStore = new ApprovalRequestStore(attendanceStore);
         initComponents();
 
@@ -219,9 +222,9 @@ public class HRISDashboard extends javax.swing.JFrame {
         }
         addModule("Profile", new ProfilePanel(staffStore), sidebarPanel);
         addModule("Attendance", new AttendancePanel(attendanceStore, correctionStore, currentUser), sidebarPanel);
-        addModule("Leave", new LeavePanel(), sidebarPanel);
+        addModule("Leave", new LeavePanel(leaveStore, currentUser), sidebarPanel);
         addModule("Overtime", new OvertimePanel(), sidebarPanel);
-        addModule("Approval Request", new ApprovalPanel(approvalRequestStore, attendanceStore, currentUser), sidebarPanel);
+        addModule("Approval Request", new ApprovalPanel(approvalRequestStore, attendanceStore, leaveStore, currentUser), sidebarPanel);
         if (isAdmin) {
             addModule("Settings", new SettingsPanel(), sidebarPanel);
         }

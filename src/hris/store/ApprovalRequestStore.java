@@ -2,6 +2,7 @@ package hris.store;
 
 import hris.model.ApprovalRequest;
 import hris.model.AttendanceCorrection;
+import hris.model.LeaveRequest;
 import hris.model.Staff;
 
 import java.sql.Connection;
@@ -17,22 +18,27 @@ import java.util.List;
 public class ApprovalRequestStore {
 
     public static final String TYPE_ATTENDANCE_CORRECTION = "Attendance Correction";
+    public static final String TYPE_LEAVE_REQUEST = "Leave Request";
     private static final DateTimeFormatter DT_FMT = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
 
     private final AttendanceStore attendanceStore;
+    private final LeaveStore leaveStore;
 
     public ApprovalRequestStore() {
         this.attendanceStore = new AttendanceStore();
+        this.leaveStore = new LeaveStore();
         backfillAttendanceCorrections();
     }
 
     public ApprovalRequestStore(AttendanceStore attendanceStore) {
         this.attendanceStore = attendanceStore;
+        this.leaveStore = new LeaveStore();
         backfillAttendanceCorrections();
     }
 
     ApprovalRequestStore(boolean skipBackfill) {
         this.attendanceStore = new AttendanceStore();
+        this.leaveStore = new LeaveStore();
     }
 
     public void createForAttendanceCorrection(Connection conn, long correctionId, String requesterNip) throws SQLException {
@@ -42,6 +48,23 @@ public class ApprovalRequestStore {
         try (PreparedStatement ps = conn.prepareStatement(sql)) {
             ps.setString(1, TYPE_ATTENDANCE_CORRECTION);
             ps.setLong(2, correctionId);
+            ps.setString(3, requesterNip);
+            if (requesterManager != null && !requesterManager.isEmpty()) {
+                ps.setString(4, requesterManager);
+            } else {
+                ps.setNull(4, java.sql.Types.VARCHAR);
+            }
+            ps.executeUpdate();
+        }
+    }
+
+    public void createForLeaveRequest(Connection conn, long leaveRequestId, String requesterNip) throws SQLException {
+        String requesterManager = resolveReportingManager(conn, requesterNip);
+
+        String sql = "INSERT INTO approval_requests (request_type, reference_id, requester_nip, assigned_approver_nip, status) VALUES (?, ?, ?, ?, 'Pending')";
+        try (PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setString(1, TYPE_LEAVE_REQUEST);
+            ps.setLong(2, leaveRequestId);
             ps.setString(3, requesterNip);
             if (requesterManager != null && !requesterManager.isEmpty()) {
                 ps.setString(4, requesterManager);
@@ -192,6 +215,12 @@ public class ApprovalRequestStore {
                 req.setReason(c.getReason());
                 req.setSummary(buildAttendanceCorrectionSummary(c));
             }
+        } else if (TYPE_LEAVE_REQUEST.equals(req.getRequestType())) {
+            LeaveRequest leave = leaveStore.findById(req.getReferenceId());
+            if (leave != null) {
+                req.setReason(leave.getReason());
+                req.setSummary(buildLeaveRequestSummary(leave));
+            }
         }
     }
 
@@ -246,6 +275,12 @@ public class ApprovalRequestStore {
         return sb.toString();
     }
 
+    private String buildLeaveRequestSummary(LeaveRequest leave) {
+        if (leave == null) return "";
+        return leave.getLeaveType() + " leave: " + leave.getStartDate() + " to " + leave.getEndDate()
+                + " (" + (int) leave.getTotalDays() + " days)";
+    }
+
     public void approve(long approvalId, String reviewedByNip, String reviewerNotes) {
         Connection conn = DBConnection.getConnection();
         try {
@@ -280,6 +315,8 @@ public class ApprovalRequestStore {
 
             if (TYPE_ATTENDANCE_CORRECTION.equals(req.getRequestType())) {
                 applyAttendanceCorrectionApproval(conn, req.getReferenceId(), reviewedByNip, now);
+            } else if (TYPE_LEAVE_REQUEST.equals(req.getRequestType())) {
+                leaveStore.applyApproval(conn, req.getReferenceId(), reviewedByNip, now, reviewerNotes);
             }
 
             conn.commit();
@@ -325,6 +362,8 @@ public class ApprovalRequestStore {
 
             if (TYPE_ATTENDANCE_CORRECTION.equals(req.getRequestType())) {
                 applyAttendanceCorrectionRejection(conn, req.getReferenceId(), reviewedByNip, now);
+            } else if (TYPE_LEAVE_REQUEST.equals(req.getRequestType())) {
+                leaveStore.applyRejection(conn, req.getReferenceId(), reviewedByNip, now, reviewerNotes);
             }
 
             conn.commit();
@@ -375,6 +414,8 @@ public class ApprovalRequestStore {
 
             if (TYPE_ATTENDANCE_CORRECTION.equals(requestType)) {
                 applyAttendanceCorrectionApproval(conn, referenceId, reviewedByNip, now);
+            } else if (TYPE_LEAVE_REQUEST.equals(requestType)) {
+                leaveStore.applyApproval(conn, referenceId, reviewedByNip, now, reviewerNotes);
             }
 
             conn.commit();
@@ -425,6 +466,8 @@ public class ApprovalRequestStore {
 
             if (TYPE_ATTENDANCE_CORRECTION.equals(requestType)) {
                 applyAttendanceCorrectionRejection(conn, referenceId, reviewedByNip, now);
+            } else if (TYPE_LEAVE_REQUEST.equals(requestType)) {
+                leaveStore.applyRejection(conn, referenceId, reviewedByNip, now, reviewerNotes);
             }
 
             conn.commit();

@@ -135,6 +135,22 @@ public class StaffStore {
         return null;
     }
 
+    public Staff findByNip(String nip) {
+        Connection conn = DBConnection.getConnection();
+        String sql = "SELECT nip, full_name, position, department, email, phone, hire_date, address, status, gender, birth_date, salary, employment_type, reporting_manager, password_hash, role FROM staff WHERE nip=?";
+        try (PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setString(1, nip);
+            try (ResultSet rs = ps.executeQuery()) {
+                if (rs.next()) {
+                    return mapRow(rs);
+                }
+            }
+        } catch (SQLException e) {
+            throw new RuntimeException("Failed to find staff by NIP", e);
+        }
+        return null;
+    }
+
     public void delete(String nip) {
         Connection conn = DBConnection.getConnection();
         String sql = "DELETE FROM staff WHERE nip = ?";

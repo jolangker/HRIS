@@ -6,9 +6,12 @@ package hris.ui;
 
 import hris.model.ApprovalRequest;
 import hris.model.Attendance;
+import hris.model.LeaveBalance;
+import hris.model.LeaveRequest;
 import hris.model.Staff;
 import hris.store.ApprovalRequestStore;
 import hris.store.AttendanceStore;
+import hris.store.LeaveStore;
 
 import javax.swing.*;
 import javax.swing.table.DefaultTableModel;
@@ -23,6 +26,7 @@ public class ApprovalPanel extends javax.swing.JPanel {
 
     private final ApprovalRequestStore approvalStore;
     private final AttendanceStore attendanceStore;
+    private final LeaveStore leaveStore;
     private final Staff currentUser;
     private final boolean isAdmin;
 
@@ -45,9 +49,10 @@ public class ApprovalPanel extends javax.swing.JPanel {
     /**
      * Creates new form ApprovalPanel
      */
-    public ApprovalPanel(ApprovalRequestStore approvalStore, AttendanceStore attendanceStore, Staff currentUser) {
+    public ApprovalPanel(ApprovalRequestStore approvalStore, AttendanceStore attendanceStore, LeaveStore leaveStore, Staff currentUser) {
         this.approvalStore = approvalStore;
         this.attendanceStore = attendanceStore;
+        this.leaveStore = leaveStore;
         this.currentUser = currentUser;
         this.isAdmin = "Admin".equals(currentUser.getRole());
         initComponents();
@@ -241,6 +246,8 @@ public class ApprovalPanel extends javax.swing.JPanel {
 
         if (ApprovalRequestStore.TYPE_ATTENDANCE_CORRECTION.equals(requestType)) {
             showAttendanceCorrectionDetails(referenceId);
+        } else if (ApprovalRequestStore.TYPE_LEAVE_REQUEST.equals(requestType)) {
+            showLeaveRequestDetails(referenceId);
         } else {
             detailsArea.setText("No additional details available for this request type.");
         }
@@ -263,6 +270,41 @@ public class ApprovalPanel extends javax.swing.JPanel {
         sb.append("Current Status: ").append(c.getCurrentStatus() != null ? c.getCurrentStatus() : "-").append("\n");
         sb.append("Requested Status: ").append(c.getRequestedStatus() != null ? c.getRequestedStatus() : "-").append("\n");
         sb.append("Reason: ").append(c.getReason() != null ? c.getReason() : "-").append("\n");
+        detailsArea.setText(sb.toString());
+        detailsArea.setCaretPosition(0);
+    }
+
+    private void showLeaveRequestDetails(long leaveRequestId) {
+        LeaveRequest leave = leaveStore.findById(leaveRequestId);
+        if (leave == null) {
+            detailsArea.setText("Leave request details not found.");
+            return;
+        }
+        StringBuilder sb = new StringBuilder();
+        sb.append("Leave Request Details:\n");
+        sb.append("Employee NIP: ").append(leave.getNip() != null ? leave.getNip() : "-").append("\n");
+        sb.append("Employee Name: ").append(leave.getFullName() != null ? leave.getFullName() : "-").append("\n");
+        sb.append("Leave Type: ").append(leave.getLeaveType() != null ? leave.getLeaveType() : "-").append("\n");
+        sb.append("Start Date: ").append(leave.getStartDate() != null ? leave.getStartDate() : "-").append("\n");
+        sb.append("End Date: ").append(leave.getEndDate() != null ? leave.getEndDate() : "-").append("\n");
+        sb.append("Total Days: ").append((int) leave.getTotalDays()).append("\n");
+        sb.append("Reason: ").append(leave.getReason() != null ? leave.getReason() : "-").append("\n");
+        sb.append("Status: ").append(leave.getStatus() != null ? leave.getStatus() : "-").append("\n");
+        sb.append("Reviewer Notes: ").append(leave.getReviewerNotes() != null ? leave.getReviewerNotes() : "-").append("\n");
+
+        if ("Annual".equals(leave.getLeaveType())) {
+            int year = java.time.LocalDate.parse(leave.getStartDate(), java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd")).getYear();
+            List<LeaveBalance> balances = leaveStore.getBalancesForNip(leave.getNip(), year);
+            for (LeaveBalance b : balances) {
+                if ("Annual".equals(b.getLeaveType())) {
+                    sb.append("\nAnnual Balance Snapshot (").append(year).append("):\n");
+                    sb.append("  Entitlement: ").append(b.getEntitlementDays()).append("\n");
+                    sb.append("  Used: ").append(b.getUsedDays()).append("\n");
+                    sb.append("  Pending: ").append(b.getPendingDays()).append("\n");
+                    sb.append("  Remaining: ").append(b.getRemainingDays()).append("\n");
+                }
+            }
+        }
         detailsArea.setText(sb.toString());
         detailsArea.setCaretPosition(0);
     }
