@@ -11,6 +11,7 @@ import hris.store.AttendanceCorrectionStore;
 import hris.store.AttendanceStore;
 import hris.store.LeaveStore;
 import hris.store.OvertimeStore;
+import hris.store.ReportsStore;
 import hris.store.StaffStore;
 import hris.ui.*;
 
@@ -30,6 +31,7 @@ public class HRISDashboard extends javax.swing.JFrame {
     private final ApprovalRequestStore approvalRequestStore;
     private final LeaveStore leaveStore;
     private final OvertimeStore overtimeStore;
+    private final ReportsStore reportsStore;
     private final Staff currentUser;
 
     private javax.swing.JLabel clockLabel;
@@ -53,6 +55,7 @@ public class HRISDashboard extends javax.swing.JFrame {
         this.leaveStore = new LeaveStore();
         this.overtimeStore = new OvertimeStore();
         this.approvalRequestStore = new ApprovalRequestStore(attendanceStore, leaveStore, overtimeStore);
+        this.reportsStore = new ReportsStore();
         initComponents();
 
         setTitle("DeskHR Dashboard");
@@ -206,6 +209,7 @@ public class HRISDashboard extends javax.swing.JFrame {
 
         if (isAdmin) {
             addModule("Data Staff", new StaffPanel(staffStore), sidebarPanel);
+            addModule("Reports", new ReportsPanel(reportsStore, staffStore), sidebarPanel);
         }
         addModule("Profile", new ProfilePanel(staffStore), sidebarPanel);
         addModule("Attendance", new AttendancePanel(attendanceStore, correctionStore, currentUser), sidebarPanel);
