@@ -1,139 +1,54 @@
 # AGENTS.md
 
-## Build system
+## Build And Runtime
 
-**Apache Ant** (NetBeans project), not Maven or Gradle. Build config lives in `nbproject/project.properties`, not `pom.xml` or `build.gradle`.
+- NetBeans Apache Ant project; use `build.xml`/`nbproject/project.properties`, not Maven or Gradle.
+- Requires JDK 23 (`javac.source=23`, `javac.target=23`). Older JDKs will not compile.
+- Useful commands: `ant compile`, `ant jar`, `ant run`, `ant test`, `ant clean`. Plain `ant` runs NetBeans default targets including test compilation, jar, and javadoc.
+- `ant test` only compiles tests; it does not run this repo's plain `main()` test classes.
+- `build.sysclasspath=ignore`; only jars listed in `javac.classpath` compile. If a new jar is needed, add it in `nbproject/project.properties`.
+- Required local jars are `lib/swingx-all-1.6.5.jar` (`JXDatePicker`) and `lib/mysql-connector-j-9.2.0.jar`.
 
-```
-ant compile       # compile sources
-ant jar           # build dist/HRIS.jar
-ant run           # run the app
-ant test          # compile test sources (does NOT execute plain main() tests)
-ant clean         # clean build and dist
-ant               # default: test + jar + javadoc
-```
+## MySQL
 
-`build.sysclasspath=ignore` means only the explicitly listed classpath is used. Do not add other JARs to the compile classpath unless `javac.classpath` in `project.properties` is updated.
-
-## Java version
-
-Java 23 (`javac.source=23`, `javac.target=23`). Older JDKs will fail to compile.
-
-## Dependencies
-
-Two external JARs in `lib/`:
-
-| JAR | Purpose |
-|---|---|
-| `swingx-all-1.6.5.jar` | `JXDatePicker` component (used in `StaffPanel`) |
-| `mysql-connector-j-9.2.0.jar` | MySQL JDBC driver |
-
-The project won't compile without both.
-
-## MySQL (required at runtime)
-
-The app connects to MySQL via `src/hris/store/DBConnection.java`:
-
-- JDBC URL: `jdbc:mysql://localhost:3306/hris_db`
-- User: `root`, Password: _(empty)_
-- Database and tables are auto-created on first connect (no manual setup needed)
-- If MySQL is not running, the app fails with `Failed to connect to MySQL`
-
-The app auto-creates two tables:
-
-| Table | Columns |
-|---|---|
-| `staff` | nip (UNIQUE), full_name, position, department, email, phone, hire_date, address, status, gender, birth_date, salary, employment_type, reporting_manager |
-| `master_data` | category, value, sort_order, UNIQUE(category, value) |
-
-Seed data (5 staff, 5 reference-data categories) is inserted automatically when tables are empty.
+- Runtime and tests require local MySQL at `jdbc:mysql://localhost:3306/hris_db`, user `root`, empty password (`src/hris/store/DBConnection.java`).
+- `DBConnection` creates the database, tables, indexes, and simple backward-compatible migrations on first connection; do not add a separate migration system unless requested.
+- Tables currently created in code include `staff`, `master_data`, `config`, `attendance`, `attendance_corrections`, `approval_requests`, `leave_requests`, and `leave_balances`.
+- Store `reset()` methods delete data and re-seed where applicable; tests call them and will mutate the local database.
 
 ## Architecture
 
-Single-module Swing desktop app with a sidebar + CardLayout pattern. `src/hris/` package structure:
+- Entrypoint is `src/hris/HRIS.java`; it sets the system Look & Feel and opens `hris.ui.LoginFrame`.
+- Successful login uses `AuthService`/`AuthSession`, then opens `HRISDashboard` with the logged-in `Staff`.
+- `HRISDashboard` owns the sidebar + `CardLayout`; modules are wired in `addAllModules()` via `addModule(...)`.
+- Admin-only modules: `Data Staff` and `Settings`. Staff-visible modules include `Profile`, `Attendance`, `Leave`, `Overtime`, and `Approval Request`.
+- Package roles: `hris.model` POJOs/facades, `hris.store` direct MySQL CRUD, `hris.auth` login/session, `hris.ui` Swing screens.
+- `MasterData` is the UI-facing static facade; it delegates to singleton `MasterDataStore`. UI dropdown code should use `MasterData`, not instantiate the store directly.
 
-| Package | Purpose |
-|---|---|
-| `hris` | Entrypoint (`HRIS.java`) and dashboard (`HRISDashboard.java`) |
-| `hris.model` | POJO (`Staff.java`) and static facade (`MasterData.java` → delegates to `MasterDataStore`) |
-| `hris.store` | MySQL-backed CRUD: `StaffStore.java`, `MasterDataStore.java` (singleton), `DBConnection.java` (connection manager) |
-| `hris.ui` | UI panels (`StaffPanel`, `AttendancePanel`, `LeavePanel`, `OvertimePanel`, `ApprovalPanel`, `SettingsPanel`) |
+## Tests
 
-Entrypoint: `src/hris/HRIS.java:6` — sets system Look & Feel, then opens `HRISDashboard`.
+- Tests are plain Java `main()` classes in `test/hris/`; no JUnit/TestNG is on the classpath.
+- Run a focused test after `ant test`, for example: `java -cp "build/classes;build/test/classes;lib/swingx-all-1.6.5.jar;lib/mysql-connector-j-9.2.0.jar" hris.StaffStoreTest`.
+- On Windows the classpath separator is `;`; use `:` on Unix-like shells.
+- Existing test classes cover `StaffStore`, `MasterDataStore`, `AttendanceStore`, `AttendanceCorrectionStore`, `ApprovalRequestStore`, and `LeaveStore`.
+- Tests print PASS/FAIL and call `System.exit(1)` on failure; failures often mean MySQL is unavailable or test data was reset unexpectedly.
 
-## Adding a new module
+## Swing And NetBeans Forms
 
-1. Create a `JPanel` subclass in `src/hris/ui/`
-2. Add one line in `HRISDashboard.java` constructor: `addModule("ModuleName", new NewPanel(), sidebarPanel)`
+- Many UI classes have matching `.form` files and guarded `//GEN-BEGIN:initComponents` / `//GEN-END:initComponents` blocks. Do not manually edit guarded generated blocks.
+- When creating or changing UI forms, keep each `.java` form source and its `.form` descriptor in sync so NetBeans GUI Builder can open, preview, and support drag-and-drop edits.
+- Put custom listeners, data loading, and dynamic setup after `initComponents()` in constructors or other non-guarded methods.
+- Shared styling lives in `src/hris/ui/AppStyles.java`; existing UI uses Segoe UI and the sidebar colors in `HRISDashboard`.
 
-The CardLayout and sidebar navigation are wired by `addModule()`.
+## Data And Auth Conventions
 
-## Data layer
+- `StaffStore` seeds five users when empty; seeded passwords are `password123`, hashed through `StaffStore.hashPassword`.
+- `staff.nip` is unique and used as the staff identifier across stores; email is also unique for login.
+- Date strings use ISO date format `yyyy-MM-dd`; time fields in attendance are stored as `HH:mm` strings.
+- Leave approval can create attendance rows, and approval requests are linked by `(request_type, reference_id)`; reset related stores together in tests that cross these domains.
 
-**MySQL-backed.** `StaffStore`, `MasterDataStore`, and `DBConnection` all access the database directly. Data persists across app restarts.
+## Repo Hygiene
 
-- `StaffStore()` constructor calls `seedIfEmpty()` — seeds 5 staff if the table is empty
-- `StaffStore.add()` throws `IllegalArgumentException` for null/empty NIP. Duplicate NIP is caught via `SQLIntegrityConstraintViolationException` and silently ignored (returns without adding). The UI layer (`StaffPanel`) shows a dialog for duplicates.
-- `MasterDataStore` is a singleton (`getInstance()`). Seeds 5 categories on first access.
-- Date format convention: `yyyy-MM-dd` (ISO-8601 date only).
-- Both stores have a `reset()` method that clears and re-seeds (used by tests).
-
-## Testing
-
-**No test framework.** Tests are plain `main()` methods in `test/hris/`. The convention:
-
-- `check(String testName, boolean condition)` — prints PASS/FAIL and tracks counts
-- Tests call `System.exit(1)` on any failure (important for CI)
-- To add a test, add a `static void testXxx()` method and call it from `main()`
-
-Test files:
-
-| File | Tests |
-|---|---|
-| `test/hris/StaffStoreTest.java` | Staff CRUD + search |
-| `test/hris/MasterDataStoreTest.java` | Reference data CRUD (singleton, categories) |
-
-**Tests require a running MySQL server.** Tests call `store.reset()` which deletes and re-seeds MySQL tables. Without MySQL, tests fail with `Failed to connect to MySQL`.
-
-**`ant test` compiles test sources but does not execute them** because the project has no JUnit/TestNG on the classpath. Run plain main() tests manually:
-
-```
-java -cp "build/classes;build/test/classes;lib/swingx-all-1.6.5.jar;lib/mysql-connector-j-9.2.0.jar" hris.StaffStoreTest
-```
-The classpath separator is `;` on Windows, `:` on Unix.
-
-## UI conventions
-
-- Font: `"Segoe UI"` used throughout — Windows-native font, may need fallback on other platforms
-- Colors: sidebar `#1E293B`, active button `#3B82F6`, inactive `#334155`
-- Placeholder panels (Attendance, Leave, Overtime, Approval) show "Coming Soon"
-- `StaffPanel` and `SettingsPanel` each have their own `makeRoundedButton()` helper (duplicated, not shared)
-
-## NetBeans Form Editor
-
-Several UI classes (`HRISDashboard`, `StaffPanel`, `SettingsPanel`, etc.) have companion `.form` files and `initComponents()` methods with `//GEN-BEGIN:initComponents` / `//GEN-END:initComponents` guards. **Do not edit generated code inside these guards manually.** Use the NetBeans GUI Builder or edit the `.form` XML directly.
-
-### NetBeans GUI Builder compatibility rules
-
-- **Two files per form**: a `.java` source file and a `.form` XML descriptor. They must stay in sync. Modifying only one will break the GUI Builder or cause it to overwrite your changes.
-- **Generated guards**: The `.java` file has three guarded blocks:
-  - `//GEN-BEGIN:initComponents` → `//GEN-END:initComponents` — layout and component instantiation
-  - `//GEN-BEGIN:variables` → `//GEN-END:variables` — field declarations
-  - Do not add, remove, or rename components inside these blocks by hand.
-- **Where to put custom code**: After `initComponents()` in the constructor (outside all guards). Event listeners, data binding, and dynamic setup go there.
-- **GroupLayout**: The XML descriptor uses NetBeans GroupLayout. If you edit `.form` directly, preserve the `Layout > DimensionLayout > Group` hierarchy or the GUI Builder will fail to parse the file.
-- **Creating a new form**: If you scaffold a new panel/frame, extend `javax.swing.JPanel` or `javax.swing.JFrame`, call `initComponents()` in the constructor, and create a matching `.form` file with `type="org.netbeans.modules.form.forminfo.JPanelFormInfo"` (or `JFrameFormInfo`). Without the `.form` file, NetBeans will treat it as a plain class and won't open it in the GUI Builder.
-
-## MasterData vs MasterDataStore
-
-`MasterData` (`src/hris/model/MasterData.java`) is a **static convenience facade** with methods like `getPositions()`, `getDepartments()`, etc. It delegates to `MasterDataStore.getInstance()`. UI code injects dropdown data through this facade, not through the store directly.
-
-## No CI/CD, linting, formatter, or typecheck
-
-No static analysis tools, no code formatter, no CI workflows, no Docker config, no environment variables needed.
-
-## Git
-
-Ignored paths: `/dist/`, `/build/`, `/nbproject/private/`, `.superpowers/`
-
-Agent skills are tracked in `skills-lock.json` (auto-generated, do not edit manually).
+- No CI workflows, formatter, lint, Docker, or environment config were found.
+- Ignored generated/private paths: `/build/`, `/dist/`, `/nbproject/private/`, `.superpowers/`.
+- `skills-lock.json` is generated by OpenCode skill management; do not edit it manually.
