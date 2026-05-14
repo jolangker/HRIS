@@ -204,6 +204,10 @@ public class HRISDashboard extends javax.swing.JFrame {
     private void addAllModules() {
         boolean isAdmin = "Admin".equals(currentUser.getRole());
 
+        addModule("Dashboard", new DashboardPanel(
+            staffStore, attendanceStore, leaveStore, overtimeStore,
+            approvalRequestStore, currentUser), sidebarPanel);
+
         if (isAdmin) {
             addModule("Data Staff", new StaffPanel(staffStore), sidebarPanel);
         }

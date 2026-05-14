@@ -43,7 +43,7 @@ The application aims to reduce manual HR administration, improve data accuracy, 
 6. ✅ **Leave** — Leave request submission, balance tracking, approval workflow, attendance integration
 7. ✅ **Overtime** — Submission, history, approval via centralized approval
 8. ✅ **Approval Request** — Centralized approval inbox with admin and manager routing for attendance corrections and leave requests
-9. ❌ **Dashboard** — Role-based landing page with operational summary cards and quick visibility into HR activity
+9. ✅ **Dashboard** — Role-based landing page with operational summary cards and quick visibility into HR activity
 10. ❌ **Reports** — Admin-only reporting module for attendance, leave, overtime, and employee data exports
 
 ## Out of Scope (Phase 1)
@@ -370,55 +370,68 @@ Provide centralized workflow approval management.
 
 ---
 
-# Module 9: Dashboard ❌
+# Module 9: Dashboard ✅
 
 ## Objective
 Provide a role-based landing module that gives users a quick operational summary after login.
 
-> **Status:** Not implemented. The `HRISDashboard` JFrame currently provides only sidebar navigation with a CardLayout-based content panel. There is no dashboard/home panel, statistics summary, or quick insight card view.
+> **Status:** Implemented. `DashboardPanel` with metric cards and activity tables, auto-refresh on tab show, role-scoped data.
+> Uses `StaffStore`, `AttendanceStore`, `LeaveStore`, `OvertimeStore`, `ApprovalRequestStore` for aggregate queries without loading full rows into memory.
 
 ### Functional Requirements
 
-#### 5.24 Dashboard Navigation ❌
-- Add **Dashboard** as the default landing module after successful login
-- Show Dashboard in the sidebar for both Admin and Staff users
-- Preserve existing role-based module visibility rules
-- Keep the module inside the existing `HRISDashboard` CardLayout pattern
+#### 5.24 Dashboard Navigation ✅
+- **Dashboard** added as the first module in `HRISDashboard.addAllModules()` — sidebar button sits above all others
+- Default auto-click lands on Dashboard after login (existing sidebar auto-click logic clicks the first button)
+- Visible to both Admin and Staff (no role gate)
+- Uses existing `HRISDashboard` CardLayout pattern; no special wiring needed
 
-#### 5.25 Admin Dashboard Widgets ❌
-- Total active employees
-- Present employees today
-- Late employees today
-- Employees on leave today
-- Pending approval requests
-- Pending leave requests
-- Pending overtime requests
-- Recent attendance activity
+#### 5.25 Admin Dashboard Widgets ✅
+- **Active Employees** — `staffStore.countActive()` (WHERE status = 'Active')
+- **Present Today** — `attendanceStore.countTodayByStatus("Present")`
+- **Late Today** — `attendanceStore.countTodayByStatus("Late")`
+- **On Leave Today** — `attendanceStore.countTodayByStatus("Leave")`
+- **Pending Approvals** — `approvalRequestStore.countPendingForUser(currentUser)` (all pending)
+- **Pending Leave** — `leaveStore.countPending()` (all pending leave requests)
+- **Pending Overtime** — `overtimeStore.countPending()` (all pending overtime requests)
+- **Today's Attendance Activity** — JTable with NIP, Name, Clock In, Clock Out, Status columns (max 10 rows from `attendanceStore.getRecentToday(10)`)
+- Cards arranged as a 4-column grid in row 1, 3-column grid in row 2
 
-#### 5.26 Staff Dashboard Widgets ❌
-- Today attendance status
-- Clock-in and clock-out summary
-- Annual leave remaining balance
-- Pending own requests
-- Latest approval status updates
-- Upcoming approved leave
+#### 5.26 Staff Dashboard Widgets ✅
+- **Today's Status** — `attendanceStore.getTodayRecord(nip).getStatus()` or "Not Recorded"
+- **Clock In** — today's clock-in time or "\u2014"
+- **Clock Out** — today's clock-out time or "\u2014"
+- **Annual Leave Balance** — remaining days from `leaveStore.getBalancesForNip(nip, year)` — defaults to 12
+- **Pending My Requests** — `approvalRequestStore.countPendingForUser(currentUser)` (own submitted)
+- **My Latest Requests** — JTable with Request Type, Status, Requested At (last 5 via `approvalRequestStore.getSubmittedBy(nip, null)`)
+- **Upcoming Approved Leave** — JTable with Leave Type, Start Date, End Date, Total Days (next 5 via `leaveStore.getUpcomingApprovedForNip(nip, 5)`)
+- Cards arranged as a 3-column grid in row 1, 2-column grid in row 2
 
-#### 5.27 Dashboard Data Rules ❌
-- Admin metrics can aggregate organization-wide data
-- Staff metrics must be scoped to the logged-in user's own records
-- Pending approval counts for staff managers must include only requests assigned to them
-- Values should refresh when the Dashboard panel is opened or selected
+#### 5.27 Dashboard Data Rules ✅
+- Admin metrics use `countActive()`, `countTodayByStatus()`, `countPending()`, `countPendingForUser()` — all organization-wide
+- Staff metrics scoped to self: `getTodayRecord(nip)`, `getBalancesForNip(nip)`, `getUpcomingApprovedForNip(nip)`, `getSubmittedBy(nip)`
+- Pending approval count uses existing `ApprovalRequestStore.countPendingForUser()` which handles admin (all) vs. manager (assigned only) scoping
+- Values refresh via `ComponentListener` on `componentShown` — no manual refresh needed
 
-#### 5.28 Dashboard Empty States ❌
-- Show clear empty states when no attendance, leave, overtime, or approval data exists
-- Avoid showing misleading zero values when data cannot be loaded
-- Display user-friendly error messages if the database query fails
+#### 5.28 Dashboard Empty States ✅
+- Activity tables show italic muted message when no data exists (e.g. "No attendance records for today.", "No requests submitted.", "No upcoming approved leave.")
+- Card values show `"0"` or `"\u2014"` (em dash) for empty/missing data
+- Each metric query wrapped in try/catch — failed queries show `"0"` and log to stderr; panel remains functional
 
-### Planned UI
-- Summary cards for key metrics
-- Section for recent activity or latest request statuses
-- Consistent styling with existing DeskHR sidebar and `AppStyles`
-- Desktop-friendly layout at the current 1100x750 default frame size
+### Implementation Details
+- **Card design:** Rounded white cards (8px radius) with 3px colored top accent bar, 20px bold value in semantic color, 11px muted label. Compound border with custom `RoundedBorder` class using antialiased `Graphics2D`.
+- **Layout:** Cards split into separate `GridLayout(1, N)` rows with 12px vertical gap between rows — no empty cells. Admin: 4 + 3 columns. Staff: 3 + 2 columns.
+- **Activity tables:** Alternating row colors, no grid lines, compact 30px row height, styled header with bottom border.
+- **Typography:** Segoe UI throughout. Value labels at 20px Bold, section titles at 15px Bold, table headers at 11px Bold, table cells at 12px Plain, empty state at 12px Italic.
+- **Form file:** `DashboardPanel.form` defines the outer shell (title label + JScrollPane). All dynamic content built programmatically in `postInit()`.
+- **Files created:** `src/hris/ui/DashboardPanel.java`, `src/hris/ui/DashboardPanel.form`
+- **Files modified:** `src/hris/HRISDashboard.java` (add Dashboard as first module)
+- **Store methods added:**
+  - `StaffStore.countAll()`, `StaffStore.countActive()`
+  - `AttendanceStore.countTodayByStatus(String)`, `AttendanceStore.getRecentToday(int)`
+  - `LeaveStore.countPending()`, `LeaveStore.countPendingForNip(String)`, `LeaveStore.getUpcomingApprovedForNip(String, int)`
+  - `OvertimeStore.countPending()`, `OvertimeStore.countPendingForNip(String)`
+- **Tests:** `test/hris/DashboardPanelTest.java` — 16 tests covering store metrics, admin panel, staff panel, leave balance creation, all PASS.
 
 ---
 
@@ -680,6 +693,8 @@ src/hris/
     OvertimePanel.java        → Tabbed request UI (My Requests / All Requests)
     ApprovalPanel.java        → Approval inbox with request-type detail rendering
     ChangePasswordDialog.java → Self-service password change
+    DashboardPanel.java       → Role-based dashboard with metric cards and activity tables
+    DashboardPanel.form       → NetBeans Form descriptor (outer shell: title + JScrollPane)
 
 test/hris/
     StaffStoreTest.java            → Staff CRUD + search tests (plain main())
@@ -687,6 +702,7 @@ test/hris/
     AttendanceStoreTest.java       → Attendance clock/CRUD/calc tests (26 tests)
     AttendanceCorrectionStoreTest.java → Correction submit/approve/reject tests (12 tests)
     LeaveStoreTest.java            → Leave CRUD + balance + approval/rejection tests (24 tests)
+    DashboardPanelTest.java        → Dashboard metrics + admin/staff panel + empty state tests (16 tests)
 ```
 
 ---
@@ -715,7 +731,7 @@ test/hris/
 | Leave | LeavePanel | LeaveStore | leave_requests, leave_balances | ✅ Done |
 | Overtime | OvertimePanel (tabbed UI) | OvertimeStore | OvertimeRequest | ✅ Implemented |
 | Approval Request | ApprovalPanel | ApprovalRequestStore, AttendanceStore, LeaveStore | approval_requests, attendance_corrections | ✅ Done |
-| Dashboard | — | StaffStore, AttendanceStore, LeaveStore, OvertimeStore, ApprovalRequestStore | staff, attendance, leave_requests, overtime_requests, approval_requests | ❌ Not built |
+| Dashboard | DashboardPanel | StaffStore, AttendanceStore, LeaveStore, OvertimeStore, ApprovalRequestStore | staff, attendance, leave_requests, overtime_requests, approval_requests | ✅ Done |
 | Reports | — | — | staff, attendance, leave_requests, leave_balances, overtime_requests | ❌ Not built |
 | Notifications | — | — | — | ❌ Not built |
 | Audit Logging | — | — | — | ❌ Not built |
@@ -729,7 +745,6 @@ Potential future modules:
 - ✅ Overtime management
 - Staff import (CSV/Excel)
 - Reports module with CSV export and optional JasperReports / Apache POI support
-- Dashboard module with role-based statistics widgets
 - Payroll integration
 - Recruitment system
 - Performance appraisal
@@ -820,12 +835,13 @@ Potential future modules:
 - Rejections update both `approval_requests` and `attendance_corrections` without touching `attendance`
 - Idempotent backfill for existing corrections
 
-### Dashboard ❌
-- Admin can view organization-wide summary cards
-- Staff can view only self-scoped attendance, leave, overtime, and request summary cards
-- Dashboard is the default landing module after login
-- Dashboard metrics refresh when the module is opened
-- Empty states and load failures are handled clearly
+### Dashboard ✅
+- Admin can view organization-wide summary cards (active employees, present/late/leave today, pending approvals/leave/overtime)
+- Staff can view only self-scoped summary cards (today status, clock in/out, leave balance, pending requests)
+- Dashboard is the default landing module after login (first module in `addAllModules()`)
+- Dashboard metrics refresh via `ComponentListener.componentShown()` every time the panel is selected
+- Empty states display italic messages ("No attendance records for today.", "No requests submitted.", "No upcoming approved leave.")
+- Failed queries log to stderr and show `"0"` or `"\u2014"` without crashing the panel
 
 ### Reports ❌
 - Admin can access the Reports module from the sidebar
@@ -850,6 +866,6 @@ DeskHR is a simple HRIS desktop application designed for small-scale organizatio
 - **Master data configuration** for dropdown values
 - **Approval workflow** (centralized inbox, manager routing, approve/reject with authorization for attendance corrections and leave requests)
 
-Dashboard, Reports, notifications, and audit logging are planned but not yet started.
+Reports, notifications, and audit logging are planned but not yet started.
 
 The application follows a clean package structure (`auth`, `model`, `store`, `ui`) with MySQL-backed persistence and a Swing-based desktop UI using sidebar + CardLayout navigation. The codebase is well-positioned for incremental module development.

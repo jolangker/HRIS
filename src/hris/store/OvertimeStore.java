@@ -295,6 +295,34 @@ public class OvertimeStore {
         }
     }
 
+    public int countPending() {
+        Connection conn = DBConnection.getConnection();
+        try (PreparedStatement ps = conn.prepareStatement("SELECT COUNT(*) FROM overtime_requests WHERE status = 'Pending'");
+             ResultSet rs = ps.executeQuery()) {
+            if (rs.next()) {
+                return rs.getInt(1);
+            }
+        } catch (SQLException e) {
+            throw new RuntimeException("Failed to count pending overtime", e);
+        }
+        return 0;
+    }
+
+    public int countPendingForNip(String nip) {
+        Connection conn = DBConnection.getConnection();
+        try (PreparedStatement ps = conn.prepareStatement("SELECT COUNT(*) FROM overtime_requests WHERE status = 'Pending' AND nip = ?")) {
+            ps.setString(1, nip);
+            try (ResultSet rs = ps.executeQuery()) {
+                if (rs.next()) {
+                    return rs.getInt(1);
+                }
+            }
+        } catch (SQLException e) {
+            throw new RuntimeException("Failed to count pending overtime for NIP", e);
+        }
+        return 0;
+    }
+
     public void reset() {
         Connection conn = DBConnection.getConnection();
         try (PreparedStatement ps = conn.prepareStatement("DELETE FROM overtime_requests")) {
