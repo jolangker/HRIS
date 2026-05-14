@@ -17,13 +17,13 @@ The application aims to reduce manual HR administration, improve data accuracy, 
 
 ## Product Goals
 - ✅ Centralize employee data
-- 🚧 Simplify attendance recording
+- ✅ Simplify attendance recording
 - 🚧 Digitize leave and overtime requests
 - 🚧 Provide simple approval workflow
 - ✅ Reduce manual HR administration
 
 ## Success Metrics
-- ❌ Attendance can be recorded digitally
+- ✅ Attendance can be recorded digitally
 - ❌ Leave requests can be submitted and approved
 - ❌ Overtime requests can be submitted and approved
 - ✅ Employee data stored centrally
@@ -38,7 +38,7 @@ The application aims to reduce manual HR administration, improve data accuracy, 
 2. ✅ **Data Staff** — Full CRUD, real-time search, CSV export, password reset
 3. ✅ **Profile** — Read-only self-profile display for both Admin and Staff
 4. ✅ **Settings (Master Data)** — Manage dropdown values (positions, departments, statuses, genders, employment types, roles)
-5. 🚧 **Attendance** — Placeholder panel only
+5. ✅ **Attendance** — Clock in/out, auto-status, correction requests, CSV export
 6. 🚧 **Leave** — Placeholder panel only
 7. 🚧 **Overtime** — Placeholder panel only
 8. 🚧 **Approval Request** — Placeholder panel only
@@ -63,7 +63,7 @@ The application aims to reduce manual HR administration, improve data accuracy, 
 ## Admin
 Responsibilities:
 - ✅ Manage employee records (CRUD)
-- 🚧 Monitor attendance
+- ✅ Monitor attendance
 - 🚧 Approve leave and overtime requests
 - ✅ Configure organizational data (Settings / Master Data)
 - ❌ Generate reports
@@ -73,11 +73,11 @@ Responsibilities:
 Responsibilities:
 - ✅ View personal profile
 - ✅ Change own password
-- 🚧 View personal attendance
+- ✅ View personal attendance
 - 🚧 Submit leave requests
 - 🚧 Submit overtime requests
 - 🚧 Track approval status
-- 🚧 Request attendance corrections
+- ✅ Request attendance corrections
 
 ---
 
@@ -93,8 +93,8 @@ Responsibilities:
 | View Profile (self) | ✅ Yes | ✅ Yes |
 | Change Own Password | ✅ Yes | ✅ Yes |
 | View Settings (Master Data) | ✅ Yes | ❌ No (menu hidden) |
-| View Attendance | 🚧 Yes | 🚧 Self Only |
-| Manage Attendance | 🚧 Yes | 🚧 No |
+| View Attendance | ✅ Yes | ✅ Self Only |
+| Manage Attendance | ✅ Yes | ❌ No |
 | Submit Leave | 🚧 Yes | 🚧 Yes |
 | Approve Leave | 🚧 Yes | 🚧 No |
 | Submit Overtime | 🚧 Yes | 🚧 Yes |
@@ -221,21 +221,51 @@ Manage reference/dropdown data used across the application.
 
 ---
 
-# Module 5: Attendance 🚧
+# Module 5: Attendance ✅
 
 ## Objective
 Track employee attendance and working hours.
 
-> **Status:** Placeholder panel displaying "Attendance Module - Coming Soon".
-> No database table, no business logic, no UI beyond the placeholder label.
+> **Status:** Fully implemented with MySQL-backed persistence, role-based views, and correction workflow.
 
-### Planned Features (not implemented)
-- Clock-in / Clock-out recording
-- Attendance status (Present, Late, Absent, Leave)
-- Configurable working hours and late tolerance
-- Daily attendance monitoring for admins
-- Attendance correction requests
-- Export attendance reports
+### Implemented Features
+
+### 5.16 Clock In / Clock Out ✅
+- Real-time clock display in dashboard sidebar (updates every second)
+- Self-service **Clock In** / **Clock Out** buttons in sidebar (available to both Admin and Staff)
+- Creates today's attendance record with current time
+- Prevents duplicate clock-in and double clock-out
+
+### 5.17 Auto-Status Detection ✅
+- Configurable office start time and late tolerance via **Office Hours** dialog (Admin only)
+- Auto-calculates `Present` / `Late` status on clock in
+- Config values stored in `config` table (`office_start_time`, `late_tolerance_minutes`)
+- Auto-calculates work hours on clock out
+
+### 5.18 Attendance Records Table ✅
+- Tabbed interface: **Attendance Records** and **Correction Requests**
+- Columns: Date, NIP, Name, Clock In, Clock Out, Status, Work Hours, Notes
+- **Admin:** Full CRUD via "Attendance Entry" form panel (add, edit, delete)
+- **Admin:** Live search, date range filter, CSV export
+- **Staff:** View-only of own records (scoped to self)
+- Panel auto-refreshes on tab switch (ComponentListener)
+
+### 5.19 Correction Requests ✅
+- **Staff:** "New Request" button opens dialog to select a past record and propose changes
+- Correction stores: original values, requested values, reason
+- **Admin:** "Correction Requests" tab shows pending requests with Approve/Reject buttons
+- Approved corrections update the original attendance record via transaction
+- Filter by status (All / Pending / Approved / Rejected)
+- Separate `attendance_corrections` table for audit trail
+
+### Data Model
+- **`attendance`** — id, nip, attendance_date, clock_in, clock_out, status, work_hours, notes, timestamps
+- **`attendance_corrections`** — id, attendance_id, nip, current_*, requested_*, reason, status, reviewed_by/at
+- **`config`** — key-value store for system settings (office_start_time, late_tolerance_minutes)
+
+### Master Data
+- New category: **Attendance Statuses** — Present, Late, Absent, Leave
+- New category: **Correction Statuses** — Pending, Approved, Rejected
 
 ---
 
@@ -463,13 +493,15 @@ Provide centralized workflow approval management.
 - EMP005: Charlie Lee (Staff, Marketing Lead, Marketing, no manager)
 - All passwords: `password123` (SHA-256 hashed)
 
-### Master Data (6 categories)
+### Master Data (8 categories)
 - Positions: Manager, HR Officer, Developer, Accountant, Marketing Lead, Staff, Senior Developer, Director
 - Departments: IT, HR, Finance, Marketing, Operations, Sales
 - Statuses: Active, Inactive
 - Genders: Male, Female
 - Employment Types: Full-Time, Part-Time, Probation, Contract, Intern
 - Roles: Admin, Staff
+- Attendance Statuses: Present, Late, Absent, Leave
+- Correction Statuses: Pending, Approved, Rejected
 
 ---
 
@@ -483,26 +515,30 @@ src/hris/
     AuthService.java          → Login logic + password generation
     AuthSession.java          → Singleton session (current user, role checks)
   model/
-    Staff.java                → POJO (19 fields)
-    MasterData.java           → Static facade for dropdown data
+    Attendance.java            → POJO (attendance fields)
+    AttendanceCorrection.java  → POJO (correction request fields)
   store/
     DBConnection.java         → MySQL connection manager + table auto-creation
     StaffStore.java           → Staff CRUD + search + password mgmt
     MasterDataStore.java      → Reference data CRUD (singleton)
+    AttendanceStore.java      → Attendance CRUD + clock in/out + auto-calc
+    AttendanceCorrectionStore.java → Correction submit/approve/reject
   ui/
     LoginFrame.java           → Email/password login screen
     StaffPanel.java           → Staff CRUD, search, CSV export (Admin only)
     ProfilePanel.java         → Read-only self-profile (both roles)
     SettingsPanel.java        → Master data management (Admin only)
-    AttendancePanel.java      → Placeholder ("Coming Soon")
+    AttendancePanel.java      → Attendance records + correction requests + admin form
     LeavePanel.java           → Placeholder ("Coming Soon")
     OvertimePanel.java        → Placeholder ("Coming Soon")
     ApprovalPanel.java        → Placeholder ("Coming Soon")
     ChangePasswordDialog.java → Self-service password change
 
 test/hris/
-    StaffStoreTest.java       → Staff CRUD + search tests (plain main())
-    MasterDataStoreTest.java  → MasterData CRUD tests (plain main())
+    StaffStoreTest.java            → Staff CRUD + search tests (plain main())
+    MasterDataStoreTest.java       → MasterData CRUD tests (plain main())
+    AttendanceStoreTest.java       → Attendance clock/CRUD/calc tests (26 tests)
+    AttendanceCorrectionStoreTest.java → Correction submit/approve/reject tests (12 tests)
 ```
 
 ---
@@ -527,7 +563,7 @@ test/hris/
 | Profile | ProfilePanel | StaffStore | staff | ✅ Done |
 | Settings | SettingsPanel | MasterDataStore | master_data | ✅ Done |
 | Change Password | ChangePasswordDialog | StaffStore | staff.password_hash | ✅ Done |
-| Attendance | AttendancePanel (placeholder) | — | — | 🚧 Coming Soon |
+| Attendance | AttendancePanel | AttendanceStore, AttendanceCorrectionStore | attendance, attendance_corrections, config | ✅ Done |
 | Leave | LeavePanel (placeholder) | — | — | 🚧 Coming Soon |
 | Overtime | OvertimePanel (placeholder) | — | — | 🚧 Coming Soon |
 | Approval Request | ApprovalPanel (placeholder) | — | — | 🚧 Coming Soon |
@@ -541,7 +577,7 @@ test/hris/
 # 15. Future Enhancements
 
 Potential future modules:
-- Attendance tracking (next priority)
+- Enhanced attendance features (biometric integration, face recognition)
 - Leave management (next priority)
 - Overtime management (next priority)
 - Approval workflow (next priority)
@@ -563,7 +599,7 @@ Potential future modules:
 # 16. Risks & Constraints
 
 ## Risks
-- ✅ Inaccurate attendance data — mitigated by planned validation rules
+- ✅ Inaccurate attendance data — mitigated by validation rules on clock in/out
 - 🚧 Approval bottlenecks — approval workflow not yet implemented
 - 🚧 User resistance to adoption — limited feature set
 - ❌ Data migration issues — no import functionality
@@ -607,8 +643,12 @@ Potential future modules:
 - Master data categories editable (add, edit, delete)
 - Dropdown values propagate to StaffPanel form fields
 
-### Attendance 🚧
-- Not yet implemented
+### Attendance ✅
+- Clock in/out records successfully
+- Auto-status detection works (Present / Late)
+- Correction requests can be submitted and approved/rejected
+- Admin can manage all records; Staff see own records
+- Date range search and CSV export work
 
 ### Leave 🚧
 - Not yet implemented
@@ -627,9 +667,10 @@ DeskHR is a simple HRIS desktop application designed for small-scale organizatio
 
 - **Complete authentication** (login, logout, password management, role-based access)
 - **Full staff data management** (CRUD, search, CSV export, password reset)
+- **Attendance tracking** (clock in/out, auto-status detection, correction requests, CSV export)
 - **Self-service profile** viewing for all users
 - **Master data configuration** for dropdown values
 
-Four core modules — Attendance, Leave, Overtime, and Approval Request — remain as placeholder panels and represent the next phase of development. Dashboard widgets, reporting, notifications, and audit logging are planned but not yet started.
+Three core modules — Leave, Overtime, and Approval Request — remain as placeholder panels and represent the next phase of development. Dashboard widgets, reporting, notifications, and audit logging are planned but not yet started.
 
 The application follows a clean package structure (`auth`, `model`, `store`, `ui`) with MySQL-backed persistence and a Swing-based desktop UI using sidebar + CardLayout navigation. The codebase is well-positioned for incremental module development.
