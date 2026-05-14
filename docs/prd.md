@@ -28,7 +28,7 @@ The application aims to reduce manual HR administration, improve data accuracy, 
 - ✅ Leave requests can be submitted and approved
 - ✅ Overtime requests can be submitted and approved
 - ✅ Employee data stored centrally
-- ❌ Reports can be generated successfully
+- ✅ Reports can be generated successfully
 
 ---
 
@@ -44,7 +44,7 @@ The application aims to reduce manual HR administration, improve data accuracy, 
 7. ✅ **Overtime** — Submission, history, approval via centralized approval
 8. ✅ **Approval Request** — Centralized approval inbox with admin and manager routing for attendance corrections and leave requests
 9. ✅ **Dashboard** — Role-based landing page with operational summary cards and quick visibility into HR activity
-10. ❌ **Reports** — Admin-only reporting module for attendance, leave, overtime, and employee data exports
+10. ✅ **Reports** — Admin-only reporting module for attendance, leave, overtime, and employee data exports
 
 ## Out of Scope (Phase 1)
 - Payroll processing
@@ -69,7 +69,7 @@ Responsibilities:
 - ✅ Approve attendance correction requests and leave requests
 - ✅ Configure organizational data (Settings / Master Data)
 - ✅ Manage Annual leave entitlements
-- ❌ Generate reports
+- ✅ Generate reports
 - ✅ Manage user accounts and permissions (reset password, assign roles)
 
 ## Staff
@@ -134,7 +134,7 @@ Secure login with role-based menu access and session persistence.
 - `logout()` clears the session
 
 ### 5.3 Role-Based Menu ✅
-- **Admin** sees: Data Staff, Profile, Attendance, Leave, Overtime, Approval Request, Settings, Change Password, Logout
+- **Admin** sees: Data Staff, Profile, Attendance, Leave, Overtime, Approval Request, Reports, Settings, Change Password, Logout
 - **Staff** sees: Profile, Attendance, Leave, Overtime, Approval Request, Change Password, Logout
 - Data Staff and Settings are hidden from non-admin users
 
@@ -435,64 +435,64 @@ Provide a role-based landing module that gives users a quick operational summary
 
 ---
 
-# Module 10: Reports ❌
+# Module 10: Reports ✅
 
 ## Objective
 Provide an admin-only reporting module that consolidates HR operational data into exportable attendance, leave, overtime, and employee reports.
 
-> **Status:** Not implemented. No `ReportsPanel`, report store/service, JasperReports, Apache POI, or dedicated reporting UI currently exists. Existing CSV export is limited to module-specific tables such as Data Staff and Attendance.
+> **Status:** Implemented. Nine report types with dynamic filter visibility, CSV export with UTF-8 BOM metadata header, and placeholders for Phase 2 PDF/Excel. Uses dedicated `ReportsStore` with parameterized PreparedStatement queries and `? IS NULL OR column = ?` pattern for optional filters.
 
 ### Functional Requirements
 
-#### 5.29 Reports Navigation ❌
-- Add **Reports** as an Admin-only sidebar module
-- Hide Reports from Staff users
-- Keep the module inside the existing `HRISDashboard` CardLayout pattern
-- Refresh report filters and preview data when the module is opened
+#### 5.29 Reports Navigation ✅
+- **Reports** is an Admin-only sidebar module in `HRISDashboard`
+- Reports hidden from Staff users (inside `if (isAdmin)` block)
+- Module follows existing `HRISDashboard` CardLayout pattern
+- Filters and preview data are fresh each time the module is opened
 
-#### 5.30 Report Types ❌
-- Daily attendance report
-- Monthly attendance report
-- Late attendance report
-- Leave balance report
-- Leave usage report
-- Overtime employee report
-- Overtime department report
-- Employee list report
-- Department distribution report
+#### 5.30 Report Types ✅
+- Daily Attendance — per-date rows with status breakdown
+- Monthly Attendance — per-employee aggregation (present, late, absent, leave, total hours)
+- Late Attendance — filtered view with hard-coded `status = 'Late'`
+- Leave Balance — entitlement, used, pending, remaining per employee
+- Leave Usage — per-request detail with status tracking
+- Overtime Employee — per-request detail per employee
+- Overtime Department — per-department aggregation (count, hours, status breakdown)
+- Employee List — all staff data excluding `password_hash`
+- Department Distribution — headcount with active/inactive and gender breakdown
 
-#### 5.31 Report Filters ❌
+#### 5.31 Report Filters ✅
 - Date range filter for attendance, leave, and overtime reports
-- Department filter where relevant
-- Employee filter where relevant
-- Status filter where relevant
+- Year + Month selectors for Monthly Attendance and Leave Balance
+- Department filter (All departments from `MasterData`)
+- Employee filter (All staff, displayed as `NIP - Full Name`)
+- Status filter (dynamically populated per report type: Attendance Statuses, Leave/Overtime Statuses, or employee Statuses)
 - Leave type filter for leave reports
-- Export format selector
+- Filter visibility toggles dynamically when report type changes
 
-#### 5.32 Report Preview ❌
-- Show report results in a JTable preview before export
-- Display clear empty states when no rows match selected filters
-- Display user-friendly error messages if report data cannot be loaded
-- Avoid generating empty exports unless the admin explicitly confirms
+#### 5.32 Report Preview ✅
+- Results displayed in a JTable with alternating row colors and auto-sized columns
+- Clear dialog when no rows match selected filters: *"No records match the selected filters."*
+- Error dialog on database failure: *"Failed to load report. Please check the database connection."*
+- Empty exports are blocked unless admin explicitly generates report first
 
-#### 5.33 Report Export ❌
-- CSV export without external dependencies
-- PDF export planned via JasperReports
-- Excel export planned via Apache POI
-- Exported files should include report title, selected filters, generated timestamp, and data rows
+#### 5.33 Report Export ✅
+- **CSV export** with UTF-8 BOM, metadata header (report name, filter description, timestamp), and proper field escaping
+- **PDF placeholder** button disabled with tooltip: *"Planned for Phase 2 (JasperReports)."*
+- **Excel placeholder** button disabled with tooltip: *"Planned for Phase 2 (Apache POI)."*
+- Suggested filename format: `{ReportType}_YYYY-MM-DD.csv`
 
-#### 5.34 Report Access Rules ❌
-- Reports are available to Admin users only
-- Staff users cannot view organization-wide reports
-- Report queries may aggregate organization-wide data for Admin users
-- Report exports must not expose password hashes or sensitive authentication data
+#### 5.34 Report Access Rules ✅
+- Reports available to Admin users only
+- Staff users cannot view reports (sidebar menu hidden)
+- Report queries aggregate organization-wide data (all staff, attendance, leave, overtime)
+- `password_hash` is never selected in any report query
 
-### Planned UI
-- Report type selector
-- Filter panel with date range, department, employee, status, and leave type controls as applicable
-- Preview table for generated report data
-- Export actions for CSV, PDF, and Excel formats
-- Consistent styling with existing DeskHR sidebar and `AppStyles`
+### Implementation
+- **`ReportsPanel.java`** + `.form` — NetBeans-compatible JPanel with BorderLayout, filter sections, preview table, and status bar
+- **`ReportsStore.java`** — 9 query methods using `PreparedStatement` with the `? IS NULL OR column = ?` pattern for optional filters; `reset()` method for test isolation
+- **`ReportResult.java`** — Generic DTO with `String[] headers` and `List<Object[]> rows`
+- **`ReportsStoreTest.java`** — 12 test cases (36 assertions) covering data presence, aggregation math, filter correctness, excluded columns, empty states, and null filter passthrough
 
 ---
 
@@ -675,6 +675,9 @@ src/hris/
     AttendanceCorrection.java  → POJO (correction request fields)
     LeaveRequest.java          → POJO (leave request fields)
     LeaveBalance.java          → POJO (leave balance fields)
+    MasterData.java            → Static facade for master data queries
+    report/
+      ReportResult.java        → Generic report DTO (headers + rows)
   store/
     DBConnection.java         → MySQL connection manager + table auto-creation
     StaffStore.java           → Staff CRUD + search + password mgmt
@@ -683,6 +686,7 @@ src/hris/
     AttendanceCorrectionStore.java → Correction submit/approve/reject
     LeaveStore.java           → Leave submit/balance/approval/rejection + attendance integration
     ApprovalRequestStore.java → Centralized approval inbox + routing + side effects
+    ReportsStore.java          → 9 report query methods + reset()
   ui/
     LoginFrame.java           → Email/password login screen
     StaffPanel.java           → Staff CRUD, search, CSV export (Admin only)
@@ -695,6 +699,8 @@ src/hris/
     ChangePasswordDialog.java → Self-service password change
     DashboardPanel.java       → Role-based dashboard with metric cards and activity tables
     DashboardPanel.form       → NetBeans Form descriptor (outer shell: title + JScrollPane)
+    ReportsPanel.java          → Admin-only reporting UI with preview table + CSV export
+    ReportsPanel.form          → NetBeans GUI Builder descriptor
 
 test/hris/
     StaffStoreTest.java            → Staff CRUD + search tests (plain main())
@@ -703,6 +709,7 @@ test/hris/
     AttendanceCorrectionStoreTest.java → Correction submit/approve/reject tests (12 tests)
     LeaveStoreTest.java            → Leave CRUD + balance + approval/rejection tests (24 tests)
     DashboardPanelTest.java        → Dashboard metrics + admin/staff panel + empty state tests (16 tests)
+    ReportsStoreTest.java          → 12 report query tests (36 assertions)
 ```
 
 ---
@@ -732,7 +739,7 @@ test/hris/
 | Overtime | OvertimePanel (tabbed UI) | OvertimeStore | OvertimeRequest | ✅ Implemented |
 | Approval Request | ApprovalPanel | ApprovalRequestStore, AttendanceStore, LeaveStore | approval_requests, attendance_corrections | ✅ Done |
 | Dashboard | DashboardPanel | StaffStore, AttendanceStore, LeaveStore, OvertimeStore, ApprovalRequestStore | staff, attendance, leave_requests, overtime_requests, approval_requests | ✅ Done |
-| Reports | — | — | staff, attendance, leave_requests, leave_balances, overtime_requests | ❌ Not built |
+| Reports | ReportsPanel | ReportsStore | staff, attendance, leave_requests, leave_balances, overtime_requests | ✅ Done |
 | Notifications | — | — | — | ❌ Not built |
 | Audit Logging | — | — | — | ❌ Not built |
 
@@ -744,7 +751,8 @@ Potential future modules:
 - Enhanced attendance features (biometric integration, face recognition)
 - ✅ Overtime management
 - Staff import (CSV/Excel)
-- Reports module with CSV export and optional JasperReports / Apache POI support
+- PDF export via JasperReports (Phase 2)
+- Excel export via Apache POI (Phase 2)
 - Payroll integration
 - Recruitment system
 - Performance appraisal
@@ -782,7 +790,7 @@ Potential future modules:
 - ✅ Role permissions enforced correctly (Admin vs Staff menus)
 - ✅ Data saved without corruption (MySQL-backed)
 - ✅ Approval workflows function correctly (attendance corrections and leave requests)
-- ❌ Reports generated accurately (not implemented)
+- ✅ Reports generated accurately (9 report types with CSV export)
 
 ## Module Acceptance
 
@@ -824,7 +832,12 @@ Potential future modules:
 - Admin can update Annual leave entitlement per employee
 
 ### Overtime ✅
-- Not yet implemented
+- Requests can be submitted with date, start/end time, and reason
+- Duration is auto-calculated and validated
+- Overlapping overtime detection prevents duplicate submissions
+- Requests appear in Approval Request panel for approval workflow
+- Admin can view all requests; Staff see own requests
+- Approved/rejected/cancelled statuses are tracked with timestamps
 
 ### Approval Request ✅
 - Generic `approval_requests` table with direct-manager routing
@@ -843,14 +856,15 @@ Potential future modules:
 - Empty states display italic messages ("No attendance records for today.", "No requests submitted.", "No upcoming approved leave.")
 - Failed queries log to stderr and show `"0"` or `"\u2014"` without crashing the panel
 
-### Reports ❌
+### Reports ✅
 - Admin can access the Reports module from the sidebar
-- Staff cannot access the Reports module
-- Admin can generate attendance, leave, overtime, and employee reports using filters
-- Report previews show matching data before export
+- Staff cannot access the Reports module (menu hidden)
+- Admin can generate 9 report types using dynamic filter controls
+- Report preview shows matching data before export
 - CSV export works without external reporting libraries
-- PDF and Excel exports work if JasperReports and Apache POI dependencies are added
+- PDF and Excel placeholder buttons visible but disabled (Phase 2)
 - Reports exclude password hashes and authentication-sensitive fields
+- Empty states and database errors handled with user-friendly dialogs
 
 ---
 
@@ -866,6 +880,6 @@ DeskHR is a simple HRIS desktop application designed for small-scale organizatio
 - **Master data configuration** for dropdown values
 - **Approval workflow** (centralized inbox, manager routing, approve/reject with authorization for attendance corrections and leave requests)
 
-Reports, notifications, and audit logging are planned but not yet started.
+The Dashboard and Reports modules are implemented. Notifications and audit logging are planned but not yet started.
 
 The application follows a clean package structure (`auth`, `model`, `store`, `ui`) with MySQL-backed persistence and a Swing-based desktop UI using sidebar + CardLayout navigation. The codebase is well-positioned for incremental module development.
