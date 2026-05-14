@@ -43,6 +43,8 @@ The application aims to reduce manual HR administration, improve data accuracy, 
 6. ✅ **Leave** — Leave request submission, balance tracking, approval workflow, attendance integration
 7. ✅ **Overtime** — Submission, history, approval via centralized approval
 8. ✅ **Approval Request** — Centralized approval inbox with admin and manager routing for attendance corrections and leave requests
+9. ❌ **Dashboard** — Role-based landing page with operational summary cards and quick visibility into HR activity
+10. ❌ **Reports** — Admin-only reporting module for attendance, leave, overtime, and employee data exports
 
 ## Out of Scope (Phase 1)
 - Payroll processing
@@ -52,8 +54,7 @@ The application aims to reduce manual HR administration, improve data accuracy, 
 - Multi-company support
 - Advanced analytics
 - Staff import (CSV/Excel)
-- Reporting engine (JasperReports / Apache POI)
-- Dashboard widgets / statistics cards
+- Advanced reporting engine (JasperReports / Apache POI)
 - Notifications (in-app, desktop, email)
 - Audit logging
 
@@ -106,7 +107,9 @@ Responsibilities:
 | View Approval Inbox | ✅ Yes | ✅ Assigned Only |
 | Approve / Reject Requests | ✅ Yes | ✅ Assigned Only |
 | View Own Request Status | ✅ Yes | ✅ Yes |
-| View Reports | ❌ No | ❌ No |
+| View Dashboard | ✅ Yes | ✅ Yes |
+| View Organization-wide Dashboard Metrics | ✅ Yes | ❌ No |
+| View Reports | ✅ Yes | ❌ No |
 
 ---
 
@@ -367,62 +370,120 @@ Provide centralized workflow approval management.
 
 ---
 
-# 6. Dashboard Requirements ❌
+# Module 9: Dashboard ❌
 
-> **Status:** No dashboard widgets or statistics cards exist. The `HRISDashboard` JFrame currently provides only sidebar navigation with a CardLayout-based content panel. There is no statistics summary or "home" landing panel.
+## Objective
+Provide a role-based landing module that gives users a quick operational summary after login.
 
-### Planned Widgets (not implemented)
+> **Status:** Not implemented. The `HRISDashboard` JFrame currently provides only sidebar navigation with a CardLayout-based content panel. There is no dashboard/home panel, statistics summary, or quick insight card view.
 
-**Admin Dashboard:**
-- Total employees
+### Functional Requirements
+
+#### 5.24 Dashboard Navigation ❌
+- Add **Dashboard** as the default landing module after successful login
+- Show Dashboard in the sidebar for both Admin and Staff users
+- Preserve existing role-based module visibility rules
+- Keep the module inside the existing `HRISDashboard` CardLayout pattern
+
+#### 5.25 Admin Dashboard Widgets ❌
+- Total active employees
 - Present employees today
 - Late employees today
-- Pending approvals
-- Employees on leave
+- Employees on leave today
+- Pending approval requests
+- Pending leave requests
+- Pending overtime requests
+- Recent attendance activity
 
-**Staff Dashboard:**
-- Attendance summary
-- Leave balance
-- Pending requests
+#### 5.26 Staff Dashboard Widgets ❌
+- Today attendance status
+- Clock-in and clock-out summary
+- Annual leave remaining balance
+- Pending own requests
+- Latest approval status updates
+- Upcoming approved leave
+
+#### 5.27 Dashboard Data Rules ❌
+- Admin metrics can aggregate organization-wide data
+- Staff metrics must be scoped to the logged-in user's own records
+- Pending approval counts for staff managers must include only requests assigned to them
+- Values should refresh when the Dashboard panel is opened or selected
+
+#### 5.28 Dashboard Empty States ❌
+- Show clear empty states when no attendance, leave, overtime, or approval data exists
+- Avoid showing misleading zero values when data cannot be loaded
+- Display user-friendly error messages if the database query fails
+
+### Planned UI
+- Summary cards for key metrics
+- Section for recent activity or latest request statuses
+- Consistent styling with existing DeskHR sidebar and `AppStyles`
+- Desktop-friendly layout at the current 1100x750 default frame size
 
 ---
 
-# 7. Reporting Requirements ❌
+# Module 10: Reports ❌
 
-> **Status:** Not implemented. No JasperReports or Apache POI dependencies exist in `lib/`. The only export capability is CSV export from the Data Staff module (uses `PrintWriter`, no external library).
+## Objective
+Provide an admin-only reporting module that consolidates HR operational data into exportable attendance, leave, overtime, and employee reports.
 
-### Planned Reports (not implemented)
-- Daily / Monthly attendance
+> **Status:** Not implemented. No `ReportsPanel`, report store/service, JasperReports, Apache POI, or dedicated reporting UI currently exists. Existing CSV export is limited to module-specific tables such as Data Staff and Attendance.
+
+### Functional Requirements
+
+#### 5.29 Reports Navigation ❌
+- Add **Reports** as an Admin-only sidebar module
+- Hide Reports from Staff users
+- Keep the module inside the existing `HRISDashboard` CardLayout pattern
+- Refresh report filters and preview data when the module is opened
+
+#### 5.30 Report Types ❌
+- Daily attendance report
+- Monthly attendance report
 - Late attendance report
-- Leave balance / usage report
-- Overtime employee / department report
-- Employee list / department distribution
+- Leave balance report
+- Leave usage report
+- Overtime employee report
+- Overtime department report
+- Employee list report
+- Department distribution report
 
-### Planned Export Formats (not implemented)
-- PDF (JasperReports)
-- Excel (Apache POI)
-- CSV (except Data Staff which uses PrintWriter)
+#### 5.31 Report Filters ❌
+- Date range filter for attendance, leave, and overtime reports
+- Department filter where relevant
+- Employee filter where relevant
+- Status filter where relevant
+- Leave type filter for leave reports
+- Export format selector
+
+#### 5.32 Report Preview ❌
+- Show report results in a JTable preview before export
+- Display clear empty states when no rows match selected filters
+- Display user-friendly error messages if report data cannot be loaded
+- Avoid generating empty exports unless the admin explicitly confirms
+
+#### 5.33 Report Export ❌
+- CSV export without external dependencies
+- PDF export planned via JasperReports
+- Excel export planned via Apache POI
+- Exported files should include report title, selected filters, generated timestamp, and data rows
+
+#### 5.34 Report Access Rules ❌
+- Reports are available to Admin users only
+- Staff users cannot view organization-wide reports
+- Report queries may aggregate organization-wide data for Admin users
+- Report exports must not expose password hashes or sensitive authentication data
+
+### Planned UI
+- Report type selector
+- Filter panel with date range, department, employee, status, and leave type controls as applicable
+- Preview table for generated report data
+- Export actions for CSV, PDF, and Excel formats
+- Consistent styling with existing DeskHR sidebar and `AppStyles`
 
 ---
 
-# 8. Notifications ❌
-
-> **Status:** Not implemented.
-
-### Planned Notification Channels (not implemented)
-- In-app notifications
-- Desktop notifications
-- Email notifications (optional)
-
-### Planned Notification Events (not implemented)
-- New approval request
-- Approval status update
-- Attendance anomalies
-- Leave balance warning
-
----
-
-# 9. Non-Functional Requirements
+# 6. Non-Functional Requirements
 
 ## Performance
 - System designed to support at least 100 employees
@@ -454,7 +515,7 @@ Provide centralized workflow approval management.
 
 ---
 
-# 10. Technical Requirements
+# 7. Technical Requirements
 
 ## Architecture (Actual)
 - Java SE 23 desktop application
@@ -494,7 +555,7 @@ Provide centralized workflow approval management.
 
 ---
 
-# 11. Data Model (Actual)
+# 8. Data Model (Actual)
 
 ## Database Tables
 
@@ -587,7 +648,7 @@ Provide centralized workflow approval management.
 
 ---
 
-# 12. Project Structure
+# 9. Project Structure
 
 ```
 src/hris/
@@ -630,7 +691,7 @@ test/hris/
 
 ---
 
-# 13. Testing
+# 10. Testing
 
 - No JUnit/TestNG framework
 - Plain `main()` method tests in `test/hris/`
@@ -641,7 +702,7 @@ test/hris/
 
 ---
 
-# 14. Implementation Status Summary
+# 11. Implementation Status Summary
 
 | Module | UI Panel | Backend Store | Database Table | Status |
 |---|---|---|---|---|
@@ -654,21 +715,21 @@ test/hris/
 | Leave | LeavePanel | LeaveStore | leave_requests, leave_balances | ✅ Done |
 | Overtime | OvertimePanel (tabbed UI) | OvertimeStore | OvertimeRequest | ✅ Implemented |
 | Approval Request | ApprovalPanel | ApprovalRequestStore, AttendanceStore, LeaveStore | approval_requests, attendance_corrections | ✅ Done |
-| Dashboard Widgets | — | — | — | ❌ Not built |
-| Reporting | — | — | — | ❌ Not built |
+| Dashboard | — | StaffStore, AttendanceStore, LeaveStore, OvertimeStore, ApprovalRequestStore | staff, attendance, leave_requests, overtime_requests, approval_requests | ❌ Not built |
+| Reports | — | — | staff, attendance, leave_requests, leave_balances, overtime_requests | ❌ Not built |
 | Notifications | — | — | — | ❌ Not built |
 | Audit Logging | — | — | — | ❌ Not built |
 
 ---
 
-# 15. Future Enhancements
+# 12. Future Enhancements
 
 Potential future modules:
 - Enhanced attendance features (biometric integration, face recognition)
 - ✅ Overtime management
 - Staff import (CSV/Excel)
-- Reporting engine (JasperReports / Apache POI)
-- Dashboard statistics widgets
+- Reports module with CSV export and optional JasperReports / Apache POI support
+- Dashboard module with role-based statistics widgets
 - Payroll integration
 - Recruitment system
 - Performance appraisal
@@ -681,7 +742,7 @@ Potential future modules:
 
 ---
 
-# 16. Risks & Constraints
+# 13. Risks & Constraints
 
 ## Risks
 - ✅ Inaccurate attendance data — mitigated by validation rules on clock in/out
@@ -699,7 +760,7 @@ Potential future modules:
 
 ---
 
-# 17. Acceptance Criteria
+# 14. Acceptance Criteria
 
 ## General Acceptance
 - ✅ Users can authenticate successfully (email + password)
@@ -759,9 +820,25 @@ Potential future modules:
 - Rejections update both `approval_requests` and `attendance_corrections` without touching `attendance`
 - Idempotent backfill for existing corrections
 
+### Dashboard ❌
+- Admin can view organization-wide summary cards
+- Staff can view only self-scoped attendance, leave, overtime, and request summary cards
+- Dashboard is the default landing module after login
+- Dashboard metrics refresh when the module is opened
+- Empty states and load failures are handled clearly
+
+### Reports ❌
+- Admin can access the Reports module from the sidebar
+- Staff cannot access the Reports module
+- Admin can generate attendance, leave, overtime, and employee reports using filters
+- Report previews show matching data before export
+- CSV export works without external reporting libraries
+- PDF and Excel exports work if JasperReports and Apache POI dependencies are added
+- Reports exclude password hashes and authentication-sensitive fields
+
 ---
 
-# 18. Conclusion
+# 15. Conclusion
 
 DeskHR is a simple HRIS desktop application designed for small-scale organizational employee management. The current implementation provides a solid foundation with:
 
@@ -773,6 +850,6 @@ DeskHR is a simple HRIS desktop application designed for small-scale organizatio
 - **Master data configuration** for dropdown values
 - **Approval workflow** (centralized inbox, manager routing, approve/reject with authorization for attendance corrections and leave requests)
 
-Dashboard widgets, reporting, notifications, and audit logging are planned but not yet started.
+Dashboard, Reports, notifications, and audit logging are planned but not yet started.
 
 The application follows a clean package structure (`auth`, `model`, `store`, `ui`) with MySQL-backed persistence and a Swing-based desktop UI using sidebar + CardLayout navigation. The codebase is well-positioned for incremental module development.
