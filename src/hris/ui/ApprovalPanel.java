@@ -31,13 +31,9 @@ public class ApprovalPanel extends javax.swing.JPanel {
     private final boolean isAdmin;
 
     private JTabbedPane tabbedPane;
-    private JTable requestTable;
-    private DefaultTableModel tableModel;
-    private JComboBox<String> filterCombo;
-    private JButton approveBtn;
-    private JButton rejectBtn;
-    private JButton refreshBtn;
     private JTextArea detailsArea;
+
+    private final java.util.List<TabState> tabs = new java.util.ArrayList<>();
 
     private static final String[] FILTER_OPTIONS = {"All", "Pending", "Approved", "Rejected"};
     private static final String[] TABLE_COLUMNS = {
@@ -45,6 +41,16 @@ public class ApprovalPanel extends javax.swing.JPanel {
         "Assigned Approver", "Requested At", "Summary", "Reason", "Status",
         "Reviewed By", "Reviewed At"
     };
+
+    private static class TabState {
+        JTable requestTable;
+        DefaultTableModel tableModel;
+        JComboBox<String> filterCombo;
+        JButton approveBtn;
+        JButton rejectBtn;
+        JButton refreshBtn;
+        boolean actionable;
+    }
 
     /**
      * Creates new form ApprovalPanel
@@ -96,6 +102,8 @@ public class ApprovalPanel extends javax.swing.JPanel {
 
     private JPanel createTabPanel(boolean actionable) {
         JPanel panel = new JPanel(new BorderLayout(10, 10));
+        TabState state = new TabState();
+        state.actionable = actionable;
 
         JPanel toolbar = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 5));
         toolbar.setBorder(BorderFactory.createEmptyBorder(5, 5, 5, 5));
@@ -104,88 +112,96 @@ public class ApprovalPanel extends javax.swing.JPanel {
         filterLabel.setFont(new Font("Segoe UI", Font.PLAIN, 13));
         toolbar.add(filterLabel);
 
-        filterCombo = new JComboBox<>(FILTER_OPTIONS);
-        filterCombo.setFont(new Font("Segoe UI", Font.PLAIN, 13));
-        filterCombo.setPreferredSize(new Dimension(120, 26));
-        filterCombo.addActionListener(e -> loadTableData());
-        toolbar.add(filterCombo);
+        state.filterCombo = new JComboBox<>(FILTER_OPTIONS);
+        state.filterCombo.setFont(new Font("Segoe UI", Font.PLAIN, 13));
+        state.filterCombo.setPreferredSize(new Dimension(120, 26));
+        state.filterCombo.addActionListener(e -> loadTableData());
+        toolbar.add(state.filterCombo);
 
-        refreshBtn = new JButton("Refresh");
-        refreshBtn.setFont(new Font("Segoe UI", Font.BOLD, 12));
-        refreshBtn.setFocusPainted(false);
-        refreshBtn.addActionListener(e -> loadTableData());
-        toolbar.add(refreshBtn);
+        state.refreshBtn = new JButton("Refresh");
+        state.refreshBtn.setFont(new Font("Segoe UI", Font.BOLD, 12));
+        state.refreshBtn.setFocusPainted(false);
+        state.refreshBtn.addActionListener(e -> loadTableData());
+        toolbar.add(state.refreshBtn);
 
         if (actionable) {
-            approveBtn = new JButton("Approve");
-            approveBtn.setFont(new Font("Segoe UI", Font.BOLD, 12));
-            approveBtn.setBackground(new Color(34, 197, 94));
-            approveBtn.setForeground(Color.WHITE);
-            approveBtn.setFocusPainted(false);
-            approveBtn.setOpaque(true);
-            approveBtn.setBorderPainted(false);
-            approveBtn.setEnabled(false);
-            approveBtn.addActionListener(e -> onApprove());
-            toolbar.add(approveBtn);
+            state.approveBtn = new JButton("Approve");
+            state.approveBtn.setFont(new Font("Segoe UI", Font.BOLD, 12));
+            state.approveBtn.setBackground(new Color(34, 197, 94));
+            state.approveBtn.setForeground(Color.WHITE);
+            state.approveBtn.setFocusPainted(false);
+            state.approveBtn.setOpaque(true);
+            state.approveBtn.setBorderPainted(false);
+            state.approveBtn.setEnabled(false);
+            state.approveBtn.addActionListener(e -> onApprove());
+            toolbar.add(state.approveBtn);
 
-            rejectBtn = new JButton("Reject");
-            rejectBtn.setFont(new Font("Segoe UI", Font.BOLD, 12));
-            rejectBtn.setBackground(new Color(239, 68, 68));
-            rejectBtn.setForeground(Color.WHITE);
-            rejectBtn.setFocusPainted(false);
-            rejectBtn.setOpaque(true);
-            rejectBtn.setBorderPainted(false);
-            rejectBtn.setEnabled(false);
-            rejectBtn.addActionListener(e -> onReject());
-            toolbar.add(rejectBtn);
+            state.rejectBtn = new JButton("Reject");
+            state.rejectBtn.setFont(new Font("Segoe UI", Font.BOLD, 12));
+            state.rejectBtn.setBackground(new Color(239, 68, 68));
+            state.rejectBtn.setForeground(Color.WHITE);
+            state.rejectBtn.setFocusPainted(false);
+            state.rejectBtn.setOpaque(true);
+            state.rejectBtn.setBorderPainted(false);
+            state.rejectBtn.setEnabled(false);
+            state.rejectBtn.addActionListener(e -> onReject());
+            toolbar.add(state.rejectBtn);
         }
 
         panel.add(toolbar, BorderLayout.NORTH);
 
-        tableModel = new DefaultTableModel(TABLE_COLUMNS, 0) {
+        state.tableModel = new DefaultTableModel(TABLE_COLUMNS, 0) {
             @Override
             public boolean isCellEditable(int row, int column) {
                 return false;
             }
         };
 
-        requestTable = new JTable(tableModel);
-        requestTable.setFont(new Font("Segoe UI", Font.PLAIN, 12));
-        requestTable.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
-        requestTable.setAutoResizeMode(JTable.AUTO_RESIZE_OFF);
-        requestTable.getColumnModel().getColumn(0).setMinWidth(0);
-        requestTable.getColumnModel().getColumn(0).setMaxWidth(0);
-        requestTable.getColumnModel().getColumn(0).setPreferredWidth(0);
-        requestTable.getColumnModel().getColumn(1).setMinWidth(0);
-        requestTable.getColumnModel().getColumn(1).setMaxWidth(0);
-        requestTable.getColumnModel().getColumn(1).setPreferredWidth(0);
-        requestTable.getColumnModel().getColumn(2).setPreferredWidth(140);
-        requestTable.getColumnModel().getColumn(3).setPreferredWidth(100);
-        requestTable.getColumnModel().getColumn(4).setPreferredWidth(140);
-        requestTable.getColumnModel().getColumn(5).setPreferredWidth(140);
-        requestTable.getColumnModel().getColumn(6).setPreferredWidth(130);
-        requestTable.getColumnModel().getColumn(7).setPreferredWidth(250);
-        requestTable.getColumnModel().getColumn(8).setPreferredWidth(150);
-        requestTable.getColumnModel().getColumn(9).setPreferredWidth(90);
-        requestTable.getColumnModel().getColumn(10).setPreferredWidth(120);
-        requestTable.getColumnModel().getColumn(11).setPreferredWidth(130);
+        state.requestTable = new JTable(state.tableModel);
+        state.requestTable.setFont(new Font("Segoe UI", Font.PLAIN, 12));
+        state.requestTable.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
+        state.requestTable.setAutoResizeMode(JTable.AUTO_RESIZE_OFF);
+        state.requestTable.getColumnModel().getColumn(0).setMinWidth(0);
+        state.requestTable.getColumnModel().getColumn(0).setMaxWidth(0);
+        state.requestTable.getColumnModel().getColumn(0).setPreferredWidth(0);
+        state.requestTable.getColumnModel().getColumn(1).setMinWidth(0);
+        state.requestTable.getColumnModel().getColumn(1).setMaxWidth(0);
+        state.requestTable.getColumnModel().getColumn(1).setPreferredWidth(0);
+        state.requestTable.getColumnModel().getColumn(2).setPreferredWidth(140);
+        state.requestTable.getColumnModel().getColumn(3).setPreferredWidth(100);
+        state.requestTable.getColumnModel().getColumn(4).setPreferredWidth(140);
+        state.requestTable.getColumnModel().getColumn(5).setPreferredWidth(140);
+        state.requestTable.getColumnModel().getColumn(6).setPreferredWidth(130);
+        state.requestTable.getColumnModel().getColumn(7).setPreferredWidth(250);
+        state.requestTable.getColumnModel().getColumn(8).setPreferredWidth(150);
+        state.requestTable.getColumnModel().getColumn(9).setPreferredWidth(90);
+        state.requestTable.getColumnModel().getColumn(10).setPreferredWidth(120);
+        state.requestTable.getColumnModel().getColumn(11).setPreferredWidth(130);
 
-        requestTable.getSelectionModel().addListSelectionListener(e -> {
+        state.requestTable.getSelectionModel().addListSelectionListener(e -> {
             if (!e.getValueIsAdjusting()) {
                 updateButtonStates();
                 showDetails();
             }
         });
 
-        JScrollPane scrollPane = new JScrollPane(requestTable);
+        JScrollPane scrollPane = new JScrollPane(state.requestTable);
         panel.add(scrollPane, BorderLayout.CENTER);
 
+        tabs.add(state);
         return panel;
     }
 
+    private TabState currentTab() {
+        int idx = tabbedPane.getSelectedIndex();
+        return idx >= 0 && idx < tabs.size() ? tabs.get(idx) : null;
+    }
+
     private void loadTableData() {
-        tableModel.setRowCount(0);
-        String statusFilter = (String) filterCombo.getSelectedItem();
+        TabState state = currentTab();
+        if (state == null) return;
+        state.tableModel.setRowCount(0);
+        String statusFilter = (String) state.filterCombo.getSelectedItem();
         if ("All".equals(statusFilter)) {
             statusFilter = null;
         }
@@ -203,7 +219,7 @@ public class ApprovalPanel extends javax.swing.JPanel {
         }
 
         for (ApprovalRequest req : requests) {
-            tableModel.addRow(new Object[]{
+            state.tableModel.addRow(new Object[]{
                 req.getId(),
                 req.getReferenceId(),
                 req.getRequestType(),
@@ -222,27 +238,30 @@ public class ApprovalPanel extends javax.swing.JPanel {
     }
 
     private void updateButtonStates() {
-        if (approveBtn == null || rejectBtn == null) return;
-        int row = requestTable.getSelectedRow();
+        TabState state = currentTab();
+        if (state == null || state.approveBtn == null || state.rejectBtn == null) return;
+        int row = state.requestTable.getSelectedRow();
         boolean canAct = row >= 0;
         if (canAct) {
-            String status = (String) tableModel.getValueAt(row, 9);
+            String status = (String) state.tableModel.getValueAt(row, 9);
             canAct = "Pending".equals(status);
         }
         boolean actionableTab = isAdmin || tabbedPane.getSelectedIndex() == 0;
-        approveBtn.setEnabled(canAct && actionableTab);
-        rejectBtn.setEnabled(canAct && actionableTab);
+        state.approveBtn.setEnabled(canAct && actionableTab);
+        state.rejectBtn.setEnabled(canAct && actionableTab);
     }
 
     private void showDetails() {
-        int row = requestTable.getSelectedRow();
+        TabState state = currentTab();
+        if (state == null) return;
+        int row = state.requestTable.getSelectedRow();
         if (row < 0) {
             detailsArea.setText("");
             return;
         }
-        long approvalId = (Long) tableModel.getValueAt(row, 0);
-        long referenceId = (Long) tableModel.getValueAt(row, 1);
-        String requestType = (String) tableModel.getValueAt(row, 2);
+        long approvalId = (Long) state.tableModel.getValueAt(row, 0);
+        long referenceId = (Long) state.tableModel.getValueAt(row, 1);
+        String requestType = (String) state.tableModel.getValueAt(row, 2);
 
         if (ApprovalRequestStore.TYPE_ATTENDANCE_CORRECTION.equals(requestType)) {
             showAttendanceCorrectionDetails(referenceId);
@@ -341,10 +360,12 @@ public class ApprovalPanel extends javax.swing.JPanel {
     }
 
     private void onApprove() {
-        int row = requestTable.getSelectedRow();
+        TabState state = currentTab();
+        if (state == null) return;
+        int row = state.requestTable.getSelectedRow();
         if (row < 0) return;
-        long approvalId = (Long) tableModel.getValueAt(row, 0);
-        String requesterName = (String) tableModel.getValueAt(row, 4);
+        long approvalId = (Long) state.tableModel.getValueAt(row, 0);
+        String requesterName = (String) state.tableModel.getValueAt(row, 4);
 
         String notes = JOptionPane.showInputDialog(this,
             "Enter approval notes (optional):",
@@ -365,10 +386,12 @@ public class ApprovalPanel extends javax.swing.JPanel {
     }
 
     private void onReject() {
-        int row = requestTable.getSelectedRow();
+        TabState state = currentTab();
+        if (state == null) return;
+        int row = state.requestTable.getSelectedRow();
         if (row < 0) return;
-        long approvalId = (Long) tableModel.getValueAt(row, 0);
-        String requesterName = (String) tableModel.getValueAt(row, 4);
+        long approvalId = (Long) state.tableModel.getValueAt(row, 0);
+        String requesterName = (String) state.tableModel.getValueAt(row, 4);
 
         String notes = JOptionPane.showInputDialog(this,
             "Enter rejection reason (optional):",
