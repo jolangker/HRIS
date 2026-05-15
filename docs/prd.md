@@ -671,11 +671,14 @@ src/hris/
     AuthService.java          → Login logic + password generation
     AuthSession.java          → Singleton session (current user, role checks)
   model/
+    Staff.java                → POJO (staff fields)
     Attendance.java            → POJO (attendance fields)
     AttendanceCorrection.java  → POJO (correction request fields)
+    ApprovalRequest.java       → POJO (approval request fields)
     LeaveRequest.java          → POJO (leave request fields)
     LeaveBalance.java          → POJO (leave balance fields)
     MasterData.java            → Static facade for master data queries
+    OvertimeRequest.java       → POJO (overtime request fields)
     report/
       ReportResult.java        → Generic report DTO (headers + rows)
   store/
@@ -685,13 +688,18 @@ src/hris/
     AttendanceStore.java      → Attendance CRUD + clock in/out + auto-calc
     AttendanceCorrectionStore.java → Correction submit/approve/reject
     LeaveStore.java           → Leave submit/balance/approval/rejection + attendance integration
+    OvertimeStore.java        → Overtime submit/approve + overlap detection
     ApprovalRequestStore.java → Centralized approval inbox + routing + side effects
     ReportsStore.java          → 9 report query methods + reset()
+    ConfigStore.java          → Key-value config (office hours, late tolerance)
   ui/
+    AppStyles.java            → Shared styling constants (colors, fonts, borders)
     LoginFrame.java           → Email/password login screen
     StaffPanel.java           → Staff CRUD, search, CSV export (Admin only)
     ProfilePanel.java         → Read-only self-profile (both roles)
     SettingsPanel.java        → Master data management (Admin only)
+    SettingsNavItem.java      → Sidebar nav item renderer for Settings
+    MasterDataDetailPanel.java→ Reusable detail panel for master data CRUD
     AttendancePanel.java      → Attendance records + correction requests + admin form
     LeavePanel.java           → Leave requests, balances, admin management
     OvertimePanel.java        → Tabbed request UI (My Requests / All Requests)
@@ -701,6 +709,8 @@ src/hris/
     DashboardPanel.form       → NetBeans Form descriptor (outer shell: title + JScrollPane)
     ReportsPanel.java          → Admin-only reporting UI with preview table + CSV export
     ReportsPanel.form          → NetBeans GUI Builder descriptor
+    OfficeHoursPanel.java     → Config dialog for office start / late tolerance
+    RoundedPanel.java         → Custom rounded-card panel for dashboards
 
 test/hris/
     StaffStoreTest.java            → Staff CRUD + search tests (plain main())
@@ -708,6 +718,8 @@ test/hris/
     AttendanceStoreTest.java       → Attendance clock/CRUD/calc tests (26 tests)
     AttendanceCorrectionStoreTest.java → Correction submit/approve/reject tests (12 tests)
     LeaveStoreTest.java            → Leave CRUD + balance + approval/rejection tests (24 tests)
+    OvertimeStoreTest.java         → Overtime submit/approve tests
+    ApprovalRequestStoreTest.java  → Approval routing + side-effect tests
     DashboardPanelTest.java        → Dashboard metrics + admin/staff panel + empty state tests (16 tests)
     ReportsStoreTest.java          → 12 report query tests (36 assertions)
 ```
@@ -736,7 +748,7 @@ test/hris/
 | Change Password | ChangePasswordDialog | StaffStore | staff.password_hash | ✅ Done |
 | Attendance | AttendancePanel | AttendanceStore, AttendanceCorrectionStore | attendance, attendance_corrections, config | ✅ Done |
 | Leave | LeavePanel | LeaveStore | leave_requests, leave_balances | ✅ Done |
-| Overtime | OvertimePanel (tabbed UI) | OvertimeStore | OvertimeRequest | ✅ Implemented |
+| Overtime | OvertimePanel (tabbed UI) | OvertimeStore | overtime_requests | ✅ Done |
 | Approval Request | ApprovalPanel | ApprovalRequestStore, AttendanceStore, LeaveStore | approval_requests, attendance_corrections | ✅ Done |
 | Dashboard | DashboardPanel | StaffStore, AttendanceStore, LeaveStore, OvertimeStore, ApprovalRequestStore | staff, attendance, leave_requests, overtime_requests, approval_requests | ✅ Done |
 | Reports | ReportsPanel | ReportsStore | staff, attendance, leave_requests, leave_balances, overtime_requests | ✅ Done |
