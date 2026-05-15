@@ -144,6 +144,11 @@ public class AppStyles {
         label.setForeground(TEXT);
     }
 
+    public static void styleSectionHeader(JLabel label) {
+        label.setFont(new Font(FONT_FAMILY, Font.BOLD, 14));
+        label.setForeground(PRIMARY);
+    }
+
     public static void styleSmallSecondaryButton(AbstractButton btn) {
         btn.setBackground(SECONDARY);
         btn.setForeground(Color.WHITE);

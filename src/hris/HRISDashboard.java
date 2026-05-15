@@ -226,14 +226,6 @@ public class HRISDashboard extends javax.swing.JFrame {
 
         sidebarPanel.add(javax.swing.Box.createVerticalStrut(10));
 
-        javax.swing.JButton changePasswordBtn = createSidebarButton("Change Password");
-        changePasswordBtn.addActionListener(e -> {
-            ChangePasswordDialog dialog = new ChangePasswordDialog(this, staffStore);
-            dialog.setLocationRelativeTo(this);
-            dialog.setVisible(true);
-        });
-        sidebarPanel.add(changePasswordBtn);
-
         javax.swing.JButton logoutBtn = createSidebarButton("Logout");
         logoutBtn.setBackground(new java.awt.Color(239, 68, 68));
         logoutBtn.addMouseListener(new java.awt.event.MouseAdapter() {
