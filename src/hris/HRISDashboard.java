@@ -211,16 +211,14 @@ public class HRISDashboard extends javax.swing.JFrame {
             staffStore, attendanceStore, leaveStore, overtimeStore,
             approvalRequestStore, currentUser), sidebarPanel);
 
-        if (isAdmin) {
-            addModule("Data Staff", new StaffPanel(staffStore), sidebarPanel);
-            addModule("Reports", new ReportsPanel(reportsStore, staffStore), sidebarPanel);
-        }
         addModule("Profile", new ProfilePanel(staffStore), sidebarPanel);
         addModule("Attendance", new AttendancePanel(attendanceStore, correctionStore, currentUser), sidebarPanel);
         addModule("Leave", new LeavePanel(leaveStore, currentUser), sidebarPanel);
         addModule("Overtime", new OvertimePanel(overtimeStore, currentUser), sidebarPanel);
         addModule("Approval Request", new ApprovalPanel(approvalRequestStore, attendanceStore, leaveStore, overtimeStore, currentUser), sidebarPanel);
         if (isAdmin) {
+            addModule("Data Staff", new StaffPanel(staffStore), sidebarPanel);
+            addModule("Reports", new ReportsPanel(reportsStore, staffStore), sidebarPanel);
             addModule("Settings", new SettingsPanel(), sidebarPanel);
         }
 
