@@ -2,6 +2,7 @@ package hris;
 
 import hris.model.Attendance;
 import hris.store.AttendanceStore;
+import hris.store.ConfigStore;
 
 import java.util.List;
 
@@ -87,8 +88,8 @@ public class AttendanceStoreTest {
         String lateTime = "09:00";
         String onTime = "07:30";
 
-        store.setConfig("office_start_time", "08:00");
-        store.setConfig("late_tolerance_minutes", "15");
+        ConfigStore.getInstance().setConfig("office_start_time", "08:00");
+        ConfigStore.getInstance().setConfig("late_tolerance_minutes", "15");
 
         String lateStatus = store.calculateStatus(lateTime);
         check("09:00 is Late when start is 08:00 + 15min tolerance", "Late".equals(lateStatus));
@@ -107,8 +108,8 @@ public class AttendanceStoreTest {
         System.out.println("\n-- Work Hours Calculation Tests --");
         store.reset();
 
-        store.setConfig("office_start_time", "08:00");
-        store.setConfig("late_tolerance_minutes", "15");
+        ConfigStore.getInstance().setConfig("office_start_time", "08:00");
+        ConfigStore.getInstance().setConfig("late_tolerance_minutes", "15");
 
         store.clockIn("EMP005");
         Attendance saved = store.getTodayRecord("EMP005");
@@ -221,16 +222,17 @@ public class AttendanceStoreTest {
     static void testConfig(AttendanceStore store) {
         System.out.println("\n-- Config Tests --");
         store.reset();
+        ConfigStore.getInstance().reset();
 
-        store.setConfig("test_key", "test_value");
-        String value = store.getConfig("test_key");
+        ConfigStore.getInstance().setConfig("test_key", "test_value");
+        String value = ConfigStore.getInstance().getConfig("test_key");
         check("setConfig and getConfig works", "test_value".equals(value));
 
-        store.setConfig("test_key", "updated_value");
-        String updated = store.getConfig("test_key");
+        ConfigStore.getInstance().setConfig("test_key", "updated_value");
+        String updated = ConfigStore.getInstance().getConfig("test_key");
         check("setConfig updates existing key", "updated_value".equals(updated));
 
-        String missing = store.getConfig("non_existent_key");
+        String missing = ConfigStore.getInstance().getConfig("non_existent_key");
         check("getConfig returns null for missing key", missing == null);
     }
 }

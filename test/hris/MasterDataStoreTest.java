@@ -54,7 +54,7 @@ public class MasterDataStoreTest {
 
     private static void testGetCategoryNames() {
         List<String> names = MasterDataStore.getInstance().getCategoryNames();
-        check("category names count", names.size() == 10);
+        check("category names count", names.size() == 11);
         check("first category", "Positions".equals(names.get(0)));
         check("roles category present", names.contains("Roles"));
         check("leave types category present", names.contains("Leave Types"));

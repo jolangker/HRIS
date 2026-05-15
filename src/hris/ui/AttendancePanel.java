@@ -145,12 +145,6 @@ public class AttendancePanel extends javax.swing.JPanel {
         exportCsvBtn.addActionListener(e -> exportCsv());
         topBar.add(exportCsvBtn);
 
-        if (isAdmin) {
-            JButton configBtn = AppStyles.makeRoundedButton("Office Hours", AppStyles.SECONDARY);
-            configBtn.addActionListener(e -> openConfigDialog());
-            topBar.add(configBtn);
-        }
-
         panel.add(topBar, BorderLayout.NORTH);
 
         String[] columns = {"ID", "Date", "NIP", "Name", "Clock In", "Clock Out", "Status", "Work Hours", "Notes"};
@@ -694,48 +688,6 @@ public class AttendancePanel extends javax.swing.JPanel {
         if (notesArea != null) notesArea.setText("");
         if (saveBtn != null) saveBtn.setEnabled(false);
         if (deleteBtn != null) deleteBtn.setEnabled(false);
-    }
-
-    private void openConfigDialog() {
-        String currentStart = store.getConfig("office_start_time");
-        String currentTolerance = store.getConfig("late_tolerance_minutes");
-
-        JPanel dialogPanel = new JPanel(new GridLayout(0, 2, 8, 6));
-        dialogPanel.setBorder(BorderFactory.createEmptyBorder(10, 10, 10, 10));
-
-        dialogPanel.add(new JLabel("Office Start Time:"));
-        JTextField startField = new JTextField(currentStart != null ? currentStart : "08:00");
-        AppStyles.styleTextField(startField);
-        dialogPanel.add(startField);
-
-        dialogPanel.add(new JLabel("Late Tolerance (minutes):"));
-        JTextField toleranceField = new JTextField(currentTolerance != null ? currentTolerance : "15");
-        AppStyles.styleTextField(toleranceField);
-        dialogPanel.add(toleranceField);
-
-        dialogPanel.add(new JLabel("(Format: HH:mm)"));
-        dialogPanel.add(new JLabel(""));
-
-        int result = JOptionPane.showConfirmDialog(this, dialogPanel,
-                "Configure Office Hours", JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE);
-        if (result == JOptionPane.OK_OPTION) {
-            String start = startField.getText().trim();
-            String tolerance = toleranceField.getText().trim();
-            if (start.isEmpty() || tolerance.isEmpty()) {
-                JOptionPane.showMessageDialog(this, "Both fields are required.", "Validation", JOptionPane.WARNING_MESSAGE);
-                return;
-            }
-            try {
-                java.time.LocalTime.parse(start);
-                Integer.parseInt(tolerance);
-            } catch (Exception ex) {
-                JOptionPane.showMessageDialog(this, "Invalid format. Use HH:mm for time and a number for tolerance.", "Validation", JOptionPane.WARNING_MESSAGE);
-                return;
-            }
-            store.setConfig("office_start_time", start);
-            store.setConfig("late_tolerance_minutes", tolerance);
-            JOptionPane.showMessageDialog(this, "Office hours updated.", "Success", JOptionPane.INFORMATION_MESSAGE);
-        }
     }
 
     private void exportCsv() {

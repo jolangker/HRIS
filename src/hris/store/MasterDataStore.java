@@ -6,9 +6,17 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.SQLIntegrityConstraintViolationException;
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 public class MasterDataStore {
+
+    private static final Set<String> SYSTEM_CATEGORIES = new HashSet<>(Arrays.asList(
+        "Roles", "Attendance Statuses", "Correction Statuses", "Leave Statuses", "Overtime Statuses"
+    ));
 
     private static MasterDataStore instance;
 
@@ -112,6 +120,12 @@ public class MasterDataStore {
             throw new RuntimeException("Failed to get category names", e);
         }
         return list;
+    }
+
+    public List<String> getEditableCategoryNames() {
+        return getCategoryNames().stream()
+            .filter(cat -> !SYSTEM_CATEGORIES.contains(cat))
+            .collect(Collectors.toList());
     }
 
     public List<String> getItems(String category) {
