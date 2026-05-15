@@ -143,4 +143,17 @@ public class AppStyles {
         label.setFont(new Font(FONT_FAMILY, Font.BOLD, 18));
         label.setForeground(TEXT);
     }
+
+    public static void styleSmallSecondaryButton(AbstractButton btn) {
+        btn.setBackground(SECONDARY);
+        btn.setForeground(Color.WHITE);
+        btn.setContentAreaFilled(false);
+        btn.setFocusPainted(false);
+        btn.setBorderPainted(false);
+        btn.setOpaque(false);
+        btn.setFont(new Font(FONT_FAMILY, Font.PLAIN, 11));
+        btn.setPreferredSize(new Dimension(60, 26));
+        btn.setMinimumSize(new Dimension(60, 26));
+        btn.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+    }
 }
