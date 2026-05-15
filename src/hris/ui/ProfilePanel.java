@@ -7,6 +7,11 @@ package hris.ui;
 import hris.auth.AuthSession;
 import hris.model.Staff;
 import hris.store.StaffStore;
+import java.awt.Font;
+import java.awt.Frame;
+import javax.swing.JLabel;
+import javax.swing.SwingConstants;
+import javax.swing.SwingUtilities;
 
 /**
  *
@@ -26,49 +31,76 @@ public class ProfilePanel extends javax.swing.JPanel {
     public ProfilePanel(StaffStore store) {
         this.store = store;
         initComponents();
-        postInit();
+        applyStyles();
+        loadProfileData();
+        jButtonChangePassword.addActionListener(e -> {
+            Frame parent = (Frame) SwingUtilities.getWindowAncestor(this);
+            new ChangePasswordDialog(parent, store).setVisible(true);
+        });
     }
 
-    private void postInit() {
+    private void applyStyles() {
         AppStyles.styleTitleLabel(jLabelTitle);
+        AppStyles.stylePrimaryButton(jButtonChangePassword);
+        AppStyles.styleSectionHeader(jLabelSection1);
+        AppStyles.styleSectionHeader(jLabelSection2);
+        AppStyles.styleSectionHeader(jLabelSection3);
 
-        Staff currentUser = AuthSession.getInstance().getCurrentUser();
-        if (currentUser != null) {
-            loadProfile(currentUser.getNip());
+        Font titleFont = new Font(AppStyles.FONT_FAMILY, Font.BOLD, 12);
+        Font valueFont = new Font(AppStyles.FONT_FAMILY, Font.PLAIN, 12);
+
+        JLabel[] fieldTitles = {
+            jLabelNipTitle, jLabelNameTitle, jLabelBirthDateTitle, jLabelGenderTitle,
+            jLabelPositionTitle, jLabelDepartmentTitle, jLabelEmploymentTypeTitle,
+            jLabelStatusTitle, jLabelHireDateTitle, jLabelManagerTitle, jLabelSalaryTitle,
+            jLabelEmailTitle, jLabelPhoneTitle, jLabelAddressTitle
+        };
+        JLabel[] fieldValues = {
+            jLabelNipValue, jLabelNameValue, jLabelBirthDateValue, jLabelGenderValue,
+            jLabelPositionValue, jLabelDepartmentValue, jLabelEmploymentTypeValue,
+            jLabelStatusValue, jLabelHireDateValue, jLabelManagerValue, jLabelSalaryValue,
+            jLabelEmailValue, jLabelPhoneValue, jLabelAddressValue
+        };
+
+        for (JLabel t : fieldTitles) {
+            t.setFont(titleFont);
+            t.setForeground(AppStyles.MUTED_TEXT);
+            t.setHorizontalAlignment(SwingConstants.RIGHT);
+        }
+        for (JLabel v : fieldValues) {
+            v.setFont(valueFont);
+            v.setForeground(AppStyles.TEXT);
         }
     }
 
-    public void loadProfile(String nip) {
-        Staff staff = store.findByEmail(
-                AuthSession.getInstance().getCurrentUser().getEmail());
-        if (staff == null) {
-            return;
-        }
+    private void loadProfileData() {
+        Staff s = AuthSession.getInstance().getCurrentUser();
+        if (s == null) return;
 
-        jLabelNipValue.setText(nvl(staff.getNip()));
-        jLabelNameValue.setText(nvl(staff.getFullName()));
-        jLabelPositionValue.setText(nvl(staff.getPosition()));
-        jLabelDepartmentValue.setText(nvl(staff.getDepartment()));
-        jLabelEmailValue.setText(nvl(staff.getEmail()));
-        jLabelPhoneValue.setText(nvl(staff.getPhone()));
-        jLabelHireDateValue.setText(nvl(staff.getHireDate()));
-        jLabelBirthDateValue.setText(nvl(staff.getBirthDate()));
-        jLabelStatusValue.setText(nvl(staff.getStatus()));
-        jLabelGenderValue.setText(nvl(staff.getGender()));
-        jLabelSalaryValue.setText(nvl(staff.getSalary()));
-        jLabelEmploymentTypeValue.setText(nvl(staff.getEmploymentType()));
+        jLabelNipValue.setText(nvl(s.getNip()));
+        jLabelNameValue.setText(nvl(s.getFullName()));
+        jLabelBirthDateValue.setText(nvl(s.getBirthDate()));
+        jLabelGenderValue.setText(nvl(s.getGender()));
+        jLabelPositionValue.setText(nvl(s.getPosition()));
+        jLabelDepartmentValue.setText(nvl(s.getDepartment()));
+        jLabelEmploymentTypeValue.setText(nvl(s.getEmploymentType()));
+        jLabelStatusValue.setText(nvl(s.getStatus()));
+        jLabelHireDateValue.setText(nvl(s.getHireDate()));
+        jLabelManagerValue.setText(nvl(resolveManagerName(s.getReportingManager())));
+        jLabelSalaryValue.setText(nvl(s.getSalary()));
+        jLabelEmailValue.setText(nvl(s.getEmail()));
+        jLabelPhoneValue.setText(nvl(s.getPhone()));
+        jLabelAddressValue.setText(nvl(s.getAddress()));
+    }
 
-        String mgrDisplay = "";
-        if (staff.getReportingManager() != null && !staff.getReportingManager().isEmpty()) {
-            for (Staff s : store.getAll()) {
-                if (s.getNip().equalsIgnoreCase(staff.getReportingManager())) {
-                    mgrDisplay = s.getFullName();
-                    break;
-                }
+    private String resolveManagerName(String managerNip) {
+        if (managerNip == null || managerNip.isEmpty()) return "";
+        for (Staff mgr : store.getAll()) {
+            if (mgr.getNip().equalsIgnoreCase(managerNip)) {
+                return mgr.getFullName();
             }
         }
-        jLabelManagerValue.setText(nvl(mgrDisplay));
-        jLabelRoleValue.setText(nvl(staff.getRole()));
+        return "";
     }
 
     private String nvl(String value) {
@@ -85,262 +117,246 @@ public class ProfilePanel extends javax.swing.JPanel {
     private void initComponents() {
 
         jLabelTitle = new javax.swing.JLabel();
+        jButtonChangePassword = new javax.swing.JButton();
         jSeparator = new javax.swing.JSeparator();
+        jLabelSection1 = new javax.swing.JLabel();
         jLabelNipTitle = new javax.swing.JLabel();
         jLabelNipValue = new javax.swing.JLabel();
         jLabelNameTitle = new javax.swing.JLabel();
         jLabelNameValue = new javax.swing.JLabel();
+        jLabelBirthDateTitle = new javax.swing.JLabel();
+        jLabelBirthDateValue = new javax.swing.JLabel();
+        jLabelGenderTitle = new javax.swing.JLabel();
+        jLabelGenderValue = new javax.swing.JLabel();
+        jLabelSection2 = new javax.swing.JLabel();
         jLabelPositionTitle = new javax.swing.JLabel();
         jLabelPositionValue = new javax.swing.JLabel();
         jLabelDepartmentTitle = new javax.swing.JLabel();
         jLabelDepartmentValue = new javax.swing.JLabel();
+        jLabelEmploymentTypeTitle = new javax.swing.JLabel();
+        jLabelEmploymentTypeValue = new javax.swing.JLabel();
+        jLabelStatusTitle = new javax.swing.JLabel();
+        jLabelStatusValue = new javax.swing.JLabel();
+        jLabelHireDateTitle = new javax.swing.JLabel();
+        jLabelHireDateValue = new javax.swing.JLabel();
+        jLabelManagerTitle = new javax.swing.JLabel();
+        jLabelManagerValue = new javax.swing.JLabel();
+        jLabelSalaryTitle = new javax.swing.JLabel();
+        jLabelSalaryValue = new javax.swing.JLabel();
+        jLabelSection3 = new javax.swing.JLabel();
         jLabelEmailTitle = new javax.swing.JLabel();
         jLabelEmailValue = new javax.swing.JLabel();
         jLabelPhoneTitle = new javax.swing.JLabel();
         jLabelPhoneValue = new javax.swing.JLabel();
-        jLabelHireDateTitle = new javax.swing.JLabel();
-        jLabelHireDateValue = new javax.swing.JLabel();
-        jLabelBirthDateTitle = new javax.swing.JLabel();
-        jLabelBirthDateValue = new javax.swing.JLabel();
-        jLabelStatusTitle = new javax.swing.JLabel();
-        jLabelStatusValue = new javax.swing.JLabel();
-        jLabelGenderTitle = new javax.swing.JLabel();
-        jLabelGenderValue = new javax.swing.JLabel();
-        jLabelSalaryTitle = new javax.swing.JLabel();
-        jLabelSalaryValue = new javax.swing.JLabel();
-        jLabelEmploymentTypeTitle = new javax.swing.JLabel();
-        jLabelEmploymentTypeValue = new javax.swing.JLabel();
-        jLabelManagerTitle = new javax.swing.JLabel();
-        jLabelManagerValue = new javax.swing.JLabel();
-        jLabelRoleTitle = new javax.swing.JLabel();
-        jLabelRoleValue = new javax.swing.JLabel();
+        jLabelAddressTitle = new javax.swing.JLabel();
+        jLabelAddressValue = new javax.swing.JLabel();
 
-        jLabelTitle.setFont(new java.awt.Font("Segoe UI", 1, 18)); // NOI18N
+        jLabelTitle.setFont(new java.awt.Font("Segoe UI", 1, 18));
         jLabelTitle.setText("My Profile");
 
-        jLabelNipTitle.setFont(new java.awt.Font("Segoe UI", 1, 12)); // NOI18N
-        jLabelNipTitle.setText("NIP:");
+        jButtonChangePassword.setText("Change Password");
 
-        jLabelNipValue.setFont(new java.awt.Font("Segoe UI", 0, 12)); // NOI18N
+        jLabelSection1.setText("Personal Information");
+
+        jLabelNipTitle.setText("NIP:");
         jLabelNipValue.setText("-");
 
-        jLabelNameTitle.setFont(new java.awt.Font("Segoe UI", 1, 12)); // NOI18N
         jLabelNameTitle.setText("Full Name:");
-
-        jLabelNameValue.setFont(new java.awt.Font("Segoe UI", 0, 12)); // NOI18N
         jLabelNameValue.setText("-");
 
-        jLabelPositionTitle.setFont(new java.awt.Font("Segoe UI", 1, 12)); // NOI18N
-        jLabelPositionTitle.setText("Position:");
-
-        jLabelPositionValue.setFont(new java.awt.Font("Segoe UI", 0, 12)); // NOI18N
-        jLabelPositionValue.setText("-");
-
-        jLabelDepartmentTitle.setFont(new java.awt.Font("Segoe UI", 1, 12)); // NOI18N
-        jLabelDepartmentTitle.setText("Department:");
-
-        jLabelDepartmentValue.setFont(new java.awt.Font("Segoe UI", 0, 12)); // NOI18N
-        jLabelDepartmentValue.setText("-");
-
-        jLabelEmailTitle.setFont(new java.awt.Font("Segoe UI", 1, 12)); // NOI18N
-        jLabelEmailTitle.setText("Email:");
-
-        jLabelEmailValue.setFont(new java.awt.Font("Segoe UI", 0, 12)); // NOI18N
-        jLabelEmailValue.setText("-");
-
-        jLabelPhoneTitle.setFont(new java.awt.Font("Segoe UI", 1, 12)); // NOI18N
-        jLabelPhoneTitle.setText("Phone:");
-
-        jLabelPhoneValue.setFont(new java.awt.Font("Segoe UI", 0, 12)); // NOI18N
-        jLabelPhoneValue.setText("-");
-
-        jLabelHireDateTitle.setFont(new java.awt.Font("Segoe UI", 1, 12)); // NOI18N
-        jLabelHireDateTitle.setText("Hire Date:");
-
-        jLabelHireDateValue.setFont(new java.awt.Font("Segoe UI", 0, 12)); // NOI18N
-        jLabelHireDateValue.setText("-");
-
-        jLabelBirthDateTitle.setFont(new java.awt.Font("Segoe UI", 1, 12)); // NOI18N
         jLabelBirthDateTitle.setText("Birth Date:");
-
-        jLabelBirthDateValue.setFont(new java.awt.Font("Segoe UI", 0, 12)); // NOI18N
         jLabelBirthDateValue.setText("-");
 
-        jLabelStatusTitle.setFont(new java.awt.Font("Segoe UI", 1, 12)); // NOI18N
-        jLabelStatusTitle.setText("Status:");
-
-        jLabelStatusValue.setFont(new java.awt.Font("Segoe UI", 0, 12)); // NOI18N
-        jLabelStatusValue.setText("-");
-
-        jLabelGenderTitle.setFont(new java.awt.Font("Segoe UI", 1, 12)); // NOI18N
         jLabelGenderTitle.setText("Gender:");
-
-        jLabelGenderValue.setFont(new java.awt.Font("Segoe UI", 0, 12)); // NOI18N
         jLabelGenderValue.setText("-");
 
-        jLabelSalaryTitle.setFont(new java.awt.Font("Segoe UI", 1, 12)); // NOI18N
-        jLabelSalaryTitle.setText("Salary:");
+        jLabelSection2.setText("Employment Details");
 
-        jLabelSalaryValue.setFont(new java.awt.Font("Segoe UI", 0, 12)); // NOI18N
-        jLabelSalaryValue.setText("-");
+        jLabelPositionTitle.setText("Position:");
+        jLabelPositionValue.setText("-");
 
-        jLabelEmploymentTypeTitle.setFont(new java.awt.Font("Segoe UI", 1, 12)); // NOI18N
+        jLabelDepartmentTitle.setText("Department:");
+        jLabelDepartmentValue.setText("-");
+
         jLabelEmploymentTypeTitle.setText("Employment Type:");
-
-        jLabelEmploymentTypeValue.setFont(new java.awt.Font("Segoe UI", 0, 12)); // NOI18N
         jLabelEmploymentTypeValue.setText("-");
 
-        jLabelManagerTitle.setFont(new java.awt.Font("Segoe UI", 1, 12)); // NOI18N
-        jLabelManagerTitle.setText("Reporting Manager:");
+        jLabelStatusTitle.setText("Status:");
+        jLabelStatusValue.setText("-");
 
-        jLabelManagerValue.setFont(new java.awt.Font("Segoe UI", 0, 12)); // NOI18N
+        jLabelHireDateTitle.setText("Hire Date:");
+        jLabelHireDateValue.setText("-");
+
+        jLabelManagerTitle.setText("Reporting Manager:");
         jLabelManagerValue.setText("-");
 
-        jLabelRoleTitle.setFont(new java.awt.Font("Segoe UI", 1, 12)); // NOI18N
-        jLabelRoleTitle.setText("Role:");
+        jLabelSalaryTitle.setText("Salary:");
+        jLabelSalaryValue.setText("-");
 
-        jLabelRoleValue.setFont(new java.awt.Font("Segoe UI", 0, 12)); // NOI18N
-        jLabelRoleValue.setText("-");
+        jLabelSection3.setText("Contact Information");
+
+        jLabelEmailTitle.setText("Email:");
+        jLabelEmailValue.setText("-");
+
+        jLabelPhoneTitle.setText("Phone:");
+        jLabelPhoneValue.setText("-");
+
+        jLabelAddressTitle.setText("Address:");
+        jLabelAddressValue.setText("-");
 
         javax.swing.GroupLayout layout = new javax.swing.GroupLayout(this);
         this.setLayout(layout);
         layout.setHorizontalGroup(
             layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
             .addGroup(layout.createSequentialGroup()
-                .addContainerGap()
+                .addGap(24, 24, 24)
                 .addGroup(layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
-                    .addComponent(jLabelTitle)
-                    .addComponent(jSeparator)
                     .addGroup(layout.createSequentialGroup()
-                        .addGroup(layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
-                            .addGroup(layout.createSequentialGroup()
-                                .addGroup(layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
-                                    .addComponent(jLabelNipTitle)
-                                    .addComponent(jLabelNipValue, javax.swing.GroupLayout.PREFERRED_SIZE, 220, javax.swing.GroupLayout.PREFERRED_SIZE))
-                                .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
-                                .addGroup(layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
-                                    .addComponent(jLabelNameTitle)
-                                    .addComponent(jLabelNameValue, javax.swing.GroupLayout.PREFERRED_SIZE, 220, javax.swing.GroupLayout.PREFERRED_SIZE)))
-                            .addGroup(layout.createSequentialGroup()
-                                .addGroup(layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
-                                    .addComponent(jLabelPositionTitle)
-                                    .addComponent(jLabelPositionValue, javax.swing.GroupLayout.PREFERRED_SIZE, 220, javax.swing.GroupLayout.PREFERRED_SIZE))
-                                .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
-                                .addGroup(layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
-                                    .addComponent(jLabelDepartmentTitle)
-                                    .addComponent(jLabelDepartmentValue, javax.swing.GroupLayout.PREFERRED_SIZE, 220, javax.swing.GroupLayout.PREFERRED_SIZE)))
-                            .addGroup(layout.createSequentialGroup()
-                                .addGroup(layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
-                                    .addComponent(jLabelEmailTitle)
-                                    .addComponent(jLabelEmailValue, javax.swing.GroupLayout.PREFERRED_SIZE, 220, javax.swing.GroupLayout.PREFERRED_SIZE))
-                                .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
-                                .addGroup(layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
-                                    .addComponent(jLabelPhoneTitle)
-                                    .addComponent(jLabelPhoneValue, javax.swing.GroupLayout.PREFERRED_SIZE, 220, javax.swing.GroupLayout.PREFERRED_SIZE)))
-                            .addGroup(layout.createSequentialGroup()
-                                .addGroup(layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
-                                    .addComponent(jLabelHireDateTitle)
-                                    .addComponent(jLabelHireDateValue, javax.swing.GroupLayout.PREFERRED_SIZE, 220, javax.swing.GroupLayout.PREFERRED_SIZE))
-                                .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
-                                .addGroup(layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
-                                    .addComponent(jLabelBirthDateTitle)
-                                    .addComponent(jLabelBirthDateValue, javax.swing.GroupLayout.PREFERRED_SIZE, 220, javax.swing.GroupLayout.PREFERRED_SIZE)))
-                            .addGroup(layout.createSequentialGroup()
-                                .addGroup(layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
-                                    .addComponent(jLabelStatusTitle)
-                                    .addComponent(jLabelStatusValue, javax.swing.GroupLayout.PREFERRED_SIZE, 220, javax.swing.GroupLayout.PREFERRED_SIZE))
-                                .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
-                                .addGroup(layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
-                                    .addComponent(jLabelGenderTitle)
-                                    .addComponent(jLabelGenderValue, javax.swing.GroupLayout.PREFERRED_SIZE, 220, javax.swing.GroupLayout.PREFERRED_SIZE)))
-                            .addGroup(layout.createSequentialGroup()
-                                .addGroup(layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
-                                    .addComponent(jLabelSalaryTitle)
-                                    .addComponent(jLabelSalaryValue, javax.swing.GroupLayout.PREFERRED_SIZE, 220, javax.swing.GroupLayout.PREFERRED_SIZE))
-                                .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
-                                .addGroup(layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
-                                    .addComponent(jLabelEmploymentTypeTitle)
-                                    .addComponent(jLabelEmploymentTypeValue, javax.swing.GroupLayout.PREFERRED_SIZE, 220, javax.swing.GroupLayout.PREFERRED_SIZE)))
-                            .addGroup(layout.createSequentialGroup()
-                                .addGroup(layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
-                                    .addComponent(jLabelManagerTitle)
-                                    .addComponent(jLabelManagerValue, javax.swing.GroupLayout.PREFERRED_SIZE, 220, javax.swing.GroupLayout.PREFERRED_SIZE))
-                                .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
-                                .addGroup(layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
-                                    .addComponent(jLabelRoleTitle)
-                                    .addComponent(jLabelRoleValue, javax.swing.GroupLayout.PREFERRED_SIZE, 220, javax.swing.GroupLayout.PREFERRED_SIZE))))
-                        .addGap(0, 0, Short.MAX_VALUE)))
-                .addContainerGap())
+                        .addComponent(jLabelTitle)
+                        .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.UNRELATED)
+                        .addComponent(jButtonChangePassword)
+                        .addGap(0, 0, Short.MAX_VALUE))
+                    .addComponent(jSeparator, javax.swing.GroupLayout.DEFAULT_SIZE, 480, Short.MAX_VALUE)
+                    .addComponent(jLabelSection1)
+                    .addGroup(layout.createSequentialGroup()
+                        .addComponent(jLabelNipTitle)
+                        .addGap(16, 16, 16)
+                        .addComponent(jLabelNipValue, javax.swing.GroupLayout.PREFERRED_SIZE, 280, javax.swing.GroupLayout.PREFERRED_SIZE))
+                    .addGroup(layout.createSequentialGroup()
+                        .addComponent(jLabelNameTitle)
+                        .addGap(16, 16, 16)
+                        .addComponent(jLabelNameValue, javax.swing.GroupLayout.PREFERRED_SIZE, 280, javax.swing.GroupLayout.PREFERRED_SIZE))
+                    .addGroup(layout.createSequentialGroup()
+                        .addComponent(jLabelBirthDateTitle)
+                        .addGap(16, 16, 16)
+                        .addComponent(jLabelBirthDateValue, javax.swing.GroupLayout.PREFERRED_SIZE, 280, javax.swing.GroupLayout.PREFERRED_SIZE))
+                    .addGroup(layout.createSequentialGroup()
+                        .addComponent(jLabelGenderTitle)
+                        .addGap(16, 16, 16)
+                        .addComponent(jLabelGenderValue, javax.swing.GroupLayout.PREFERRED_SIZE, 280, javax.swing.GroupLayout.PREFERRED_SIZE))
+                    .addComponent(jLabelSection2)
+                    .addGroup(layout.createSequentialGroup()
+                        .addComponent(jLabelPositionTitle)
+                        .addGap(16, 16, 16)
+                        .addComponent(jLabelPositionValue, javax.swing.GroupLayout.PREFERRED_SIZE, 280, javax.swing.GroupLayout.PREFERRED_SIZE))
+                    .addGroup(layout.createSequentialGroup()
+                        .addComponent(jLabelDepartmentTitle)
+                        .addGap(16, 16, 16)
+                        .addComponent(jLabelDepartmentValue, javax.swing.GroupLayout.PREFERRED_SIZE, 280, javax.swing.GroupLayout.PREFERRED_SIZE))
+                    .addGroup(layout.createSequentialGroup()
+                        .addComponent(jLabelEmploymentTypeTitle)
+                        .addGap(16, 16, 16)
+                        .addComponent(jLabelEmploymentTypeValue, javax.swing.GroupLayout.PREFERRED_SIZE, 280, javax.swing.GroupLayout.PREFERRED_SIZE))
+                    .addGroup(layout.createSequentialGroup()
+                        .addComponent(jLabelStatusTitle)
+                        .addGap(16, 16, 16)
+                        .addComponent(jLabelStatusValue, javax.swing.GroupLayout.PREFERRED_SIZE, 280, javax.swing.GroupLayout.PREFERRED_SIZE))
+                    .addGroup(layout.createSequentialGroup()
+                        .addComponent(jLabelHireDateTitle)
+                        .addGap(16, 16, 16)
+                        .addComponent(jLabelHireDateValue, javax.swing.GroupLayout.PREFERRED_SIZE, 280, javax.swing.GroupLayout.PREFERRED_SIZE))
+                    .addGroup(layout.createSequentialGroup()
+                        .addComponent(jLabelManagerTitle)
+                        .addGap(16, 16, 16)
+                        .addComponent(jLabelManagerValue, javax.swing.GroupLayout.PREFERRED_SIZE, 280, javax.swing.GroupLayout.PREFERRED_SIZE))
+                    .addGroup(layout.createSequentialGroup()
+                        .addComponent(jLabelSalaryTitle)
+                        .addGap(16, 16, 16)
+                        .addComponent(jLabelSalaryValue, javax.swing.GroupLayout.PREFERRED_SIZE, 280, javax.swing.GroupLayout.PREFERRED_SIZE))
+                    .addComponent(jLabelSection3)
+                    .addGroup(layout.createSequentialGroup()
+                        .addComponent(jLabelEmailTitle)
+                        .addGap(16, 16, 16)
+                        .addComponent(jLabelEmailValue, javax.swing.GroupLayout.PREFERRED_SIZE, 280, javax.swing.GroupLayout.PREFERRED_SIZE))
+                    .addGroup(layout.createSequentialGroup()
+                        .addComponent(jLabelPhoneTitle)
+                        .addGap(16, 16, 16)
+                        .addComponent(jLabelPhoneValue, javax.swing.GroupLayout.PREFERRED_SIZE, 280, javax.swing.GroupLayout.PREFERRED_SIZE))
+                    .addGroup(layout.createSequentialGroup()
+                        .addComponent(jLabelAddressTitle)
+                        .addGap(16, 16, 16)
+                        .addComponent(jLabelAddressValue, javax.swing.GroupLayout.PREFERRED_SIZE, 280, javax.swing.GroupLayout.PREFERRED_SIZE)))
+                .addGap(24, 24, 24))
         );
         layout.setVerticalGroup(
             layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
             .addGroup(layout.createSequentialGroup()
-                .addContainerGap()
-                .addComponent(jLabelTitle)
+                .addGap(20, 20, 20)
+                .addGroup(layout.createParallelGroup(javax.swing.GroupLayout.Alignment.BASELINE)
+                    .addComponent(jLabelTitle)
+                    .addComponent(jButtonChangePassword))
                 .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
                 .addComponent(jSeparator, javax.swing.GroupLayout.PREFERRED_SIZE, 10, javax.swing.GroupLayout.PREFERRED_SIZE)
-                .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
-                .addGroup(layout.createSequentialGroup()
-                    .addGroup(layout.createParallelGroup(javax.swing.GroupLayout.Alignment.BASELINE)
-                        .addComponent(jLabelNipTitle)
-                        .addComponent(jLabelNameTitle))
-                    .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
-                    .addGroup(layout.createParallelGroup(javax.swing.GroupLayout.Alignment.BASELINE)
-                        .addComponent(jLabelNipValue)
-                        .addComponent(jLabelNameValue))
-                    .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
-                    .addGroup(layout.createParallelGroup(javax.swing.GroupLayout.Alignment.BASELINE)
-                        .addComponent(jLabelPositionTitle)
-                        .addComponent(jLabelDepartmentTitle))
-                    .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
-                    .addGroup(layout.createParallelGroup(javax.swing.GroupLayout.Alignment.BASELINE)
-                        .addComponent(jLabelPositionValue)
-                        .addComponent(jLabelDepartmentValue))
-                    .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
-                    .addGroup(layout.createParallelGroup(javax.swing.GroupLayout.Alignment.BASELINE)
-                        .addComponent(jLabelEmailTitle)
-                        .addComponent(jLabelPhoneTitle))
-                    .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
-                    .addGroup(layout.createParallelGroup(javax.swing.GroupLayout.Alignment.BASELINE)
-                        .addComponent(jLabelEmailValue)
-                        .addComponent(jLabelPhoneValue))
-                    .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
-                    .addGroup(layout.createParallelGroup(javax.swing.GroupLayout.Alignment.BASELINE)
-                        .addComponent(jLabelHireDateTitle)
-                        .addComponent(jLabelBirthDateTitle))
-                    .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
-                    .addGroup(layout.createParallelGroup(javax.swing.GroupLayout.Alignment.BASELINE)
-                        .addComponent(jLabelHireDateValue)
-                        .addComponent(jLabelBirthDateValue))
-                    .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
-                    .addGroup(layout.createParallelGroup(javax.swing.GroupLayout.Alignment.BASELINE)
-                        .addComponent(jLabelStatusTitle)
-                        .addComponent(jLabelGenderTitle))
-                    .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
-                    .addGroup(layout.createParallelGroup(javax.swing.GroupLayout.Alignment.BASELINE)
-                        .addComponent(jLabelStatusValue)
-                        .addComponent(jLabelGenderValue))
-                    .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
-                    .addGroup(layout.createParallelGroup(javax.swing.GroupLayout.Alignment.BASELINE)
-                        .addComponent(jLabelSalaryTitle)
-                        .addComponent(jLabelEmploymentTypeTitle))
-                    .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
-                    .addGroup(layout.createParallelGroup(javax.swing.GroupLayout.Alignment.BASELINE)
-                        .addComponent(jLabelSalaryValue)
-                        .addComponent(jLabelEmploymentTypeValue))
-                    .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
-                    .addGroup(layout.createParallelGroup(javax.swing.GroupLayout.Alignment.BASELINE)
-                        .addComponent(jLabelManagerTitle)
-                        .addComponent(jLabelRoleTitle))
-                    .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
-                    .addGroup(layout.createParallelGroup(javax.swing.GroupLayout.Alignment.BASELINE)
-                        .addComponent(jLabelManagerValue)
-                        .addComponent(jLabelRoleValue)))
-                .addContainerGap(20, Short.MAX_VALUE))
+                .addGap(10, 10, 10)
+                .addComponent(jLabelSection1)
+                .addGap(6, 6, 6)
+                .addGroup(layout.createParallelGroup(javax.swing.GroupLayout.Alignment.BASELINE)
+                    .addComponent(jLabelNipTitle)
+                    .addComponent(jLabelNipValue))
+                .addGap(8, 8, 8)
+                .addGroup(layout.createParallelGroup(javax.swing.GroupLayout.Alignment.BASELINE)
+                    .addComponent(jLabelNameTitle)
+                    .addComponent(jLabelNameValue))
+                .addGap(8, 8, 8)
+                .addGroup(layout.createParallelGroup(javax.swing.GroupLayout.Alignment.BASELINE)
+                    .addComponent(jLabelBirthDateTitle)
+                    .addComponent(jLabelBirthDateValue))
+                .addGap(8, 8, 8)
+                .addGroup(layout.createParallelGroup(javax.swing.GroupLayout.Alignment.BASELINE)
+                    .addComponent(jLabelGenderTitle)
+                    .addComponent(jLabelGenderValue))
+                .addGap(18, 18, 18)
+                .addComponent(jLabelSection2)
+                .addGap(6, 6, 6)
+                .addGroup(layout.createParallelGroup(javax.swing.GroupLayout.Alignment.BASELINE)
+                    .addComponent(jLabelPositionTitle)
+                    .addComponent(jLabelPositionValue))
+                .addGap(8, 8, 8)
+                .addGroup(layout.createParallelGroup(javax.swing.GroupLayout.Alignment.BASELINE)
+                    .addComponent(jLabelDepartmentTitle)
+                    .addComponent(jLabelDepartmentValue))
+                .addGap(8, 8, 8)
+                .addGroup(layout.createParallelGroup(javax.swing.GroupLayout.Alignment.BASELINE)
+                    .addComponent(jLabelEmploymentTypeTitle)
+                    .addComponent(jLabelEmploymentTypeValue))
+                .addGap(8, 8, 8)
+                .addGroup(layout.createParallelGroup(javax.swing.GroupLayout.Alignment.BASELINE)
+                    .addComponent(jLabelStatusTitle)
+                    .addComponent(jLabelStatusValue))
+                .addGap(8, 8, 8)
+                .addGroup(layout.createParallelGroup(javax.swing.GroupLayout.Alignment.BASELINE)
+                    .addComponent(jLabelHireDateTitle)
+                    .addComponent(jLabelHireDateValue))
+                .addGap(8, 8, 8)
+                .addGroup(layout.createParallelGroup(javax.swing.GroupLayout.Alignment.BASELINE)
+                    .addComponent(jLabelManagerTitle)
+                    .addComponent(jLabelManagerValue))
+                .addGap(8, 8, 8)
+                .addGroup(layout.createParallelGroup(javax.swing.GroupLayout.Alignment.BASELINE)
+                    .addComponent(jLabelSalaryTitle)
+                    .addComponent(jLabelSalaryValue))
+                .addGap(18, 18, 18)
+                .addComponent(jLabelSection3)
+                .addGap(6, 6, 6)
+                .addGroup(layout.createParallelGroup(javax.swing.GroupLayout.Alignment.BASELINE)
+                    .addComponent(jLabelEmailTitle)
+                    .addComponent(jLabelEmailValue))
+                .addGap(8, 8, 8)
+                .addGroup(layout.createParallelGroup(javax.swing.GroupLayout.Alignment.BASELINE)
+                    .addComponent(jLabelPhoneTitle)
+                    .addComponent(jLabelPhoneValue))
+                .addGap(8, 8, 8)
+                .addGroup(layout.createParallelGroup(javax.swing.GroupLayout.Alignment.BASELINE)
+                    .addComponent(jLabelAddressTitle)
+                    .addComponent(jLabelAddressValue))
+                .addContainerGap(16, Short.MAX_VALUE))
         );
     }// </editor-fold>//GEN-END:initComponents
 
     // Variables declaration - do not modify//GEN-BEGIN:variables
+    private javax.swing.JButton jButtonChangePassword;
+    private javax.swing.JLabel jLabelAddressTitle;
+    private javax.swing.JLabel jLabelAddressValue;
     private javax.swing.JLabel jLabelBirthDateTitle;
     private javax.swing.JLabel jLabelBirthDateValue;
     private javax.swing.JLabel jLabelDepartmentTitle;
@@ -363,10 +379,11 @@ public class ProfilePanel extends javax.swing.JPanel {
     private javax.swing.JLabel jLabelPhoneValue;
     private javax.swing.JLabel jLabelPositionTitle;
     private javax.swing.JLabel jLabelPositionValue;
-    private javax.swing.JLabel jLabelRoleTitle;
-    private javax.swing.JLabel jLabelRoleValue;
     private javax.swing.JLabel jLabelSalaryTitle;
     private javax.swing.JLabel jLabelSalaryValue;
+    private javax.swing.JLabel jLabelSection1;
+    private javax.swing.JLabel jLabelSection2;
+    private javax.swing.JLabel jLabelSection3;
     private javax.swing.JLabel jLabelStatusTitle;
     private javax.swing.JLabel jLabelStatusValue;
     private javax.swing.JLabel jLabelTitle;
