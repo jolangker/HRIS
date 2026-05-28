@@ -13,6 +13,7 @@ import javax.swing.*;
 import javax.swing.table.DefaultTableCellRenderer;
 import javax.swing.table.DefaultTableModel;
 import org.jdesktop.swingx.JXDatePicker;
+import java.awt.BorderLayout;
 import java.awt.Color;
 import java.awt.Component;
 import java.awt.Dimension;
@@ -255,9 +256,7 @@ public class StaffPanel extends javax.swing.JPanel {
             store.add(staff);
             String randomPassword = AuthService.generateRandomPassword();
             store.updatePassword(nip, randomPassword);
-            JOptionPane.showMessageDialog(this,
-                    "User created successfully.\nTemporary password: " + randomPassword + "\nPlease share this password with the user.",
-                    "User Created", JOptionPane.INFORMATION_MESSAGE);
+            showPasswordDialog("User Created", randomPassword);
         } else {
             store.update(staff);
         }
@@ -364,6 +363,27 @@ public class StaffPanel extends javax.swing.JPanel {
         }
     }
 
+    private void showPasswordDialog(String title, String password) {
+        JPanel panel = new JPanel(new BorderLayout(0, 10));
+        JLabel label = new JLabel("Password generated successfully. Please share it with the user:");
+        JTextField field = new JTextField(password, 20);
+        field.setEditable(false);
+        field.setHorizontalAlignment(JTextField.CENTER);
+        field.setFont(field.getFont().deriveFont(Font.BOLD));
+        JButton copyBtn = new JButton("Copy to Clipboard");
+        copyBtn.addActionListener(e -> {
+            java.awt.datatransfer.StringSelection ss = new java.awt.datatransfer.StringSelection(password);
+            java.awt.Toolkit.getDefaultToolkit().getSystemClipboard().setContents(ss, null);
+            copyBtn.setText("Copied!");
+        });
+        JPanel bottom = new JPanel();
+        bottom.add(copyBtn);
+        panel.add(label, BorderLayout.NORTH);
+        panel.add(field, BorderLayout.CENTER);
+        panel.add(bottom, BorderLayout.SOUTH);
+        JOptionPane.showMessageDialog(this, panel, title, JOptionPane.INFORMATION_MESSAGE);
+    }
+
     private void resetPassword() {
         int row = jTableStaff.getSelectedRow();
         if (row < 0) {
@@ -373,9 +393,7 @@ public class StaffPanel extends javax.swing.JPanel {
         String nip = (String) tableModel.getValueAt(row, 0);
         String newPassword = AuthService.generateRandomPassword();
         store.updatePassword(nip, newPassword);
-        JOptionPane.showMessageDialog(this,
-                "Password reset successfully.\nNew password: " + newPassword + "\nPlease share this password with the user.",
-                "Reset Password", JOptionPane.INFORMATION_MESSAGE);
+        showPasswordDialog("Reset Password", newPassword);
     }
 
     private void exportToCsv() {
