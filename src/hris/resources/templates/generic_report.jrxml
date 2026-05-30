@@ -1,0 +1,331 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<jasperReport xmlns="http://jasperreports.sourceforge.net/jasperreports" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://jasperreports.sourceforge.net/jasperreports http://jasperreports.sourceforge.net/xsd/jasperreport.xsd" name="generic_report" pageWidth="842" pageHeight="595" orientation="Landscape" columnWidth="802" leftMargin="20" rightMargin="20" topMargin="20" bottomMargin="20" uuid="7a331dfa-0112-4cf0-928d-ec8d4bfd2eb6">
+	<parameter name="reportTitle" class="java.lang.String"/>
+	<parameter name="filterDescription" class="java.lang.String" isForPrompting="false">
+		<defaultValueExpression><![CDATA["All"]]></defaultValueExpression>
+	</parameter>
+	<parameter name="dateGenerated" class="java.lang.String"/>
+	<parameter name="totalRows" class="java.lang.Integer"/>
+	<parameter name="colCount" class="java.lang.Integer"/>
+	<parameter name="colHeaders" class="java.util.List"/>
+	<parameter name="colX" class="java.util.List"/>
+	<parameter name="colW" class="java.util.List"/>
+	<parameter name="exporterName" class="java.lang.String"/>
+	<parameter name="signDate" class="java.lang.String"/>
+	<field name="col0" class="java.lang.String"/>
+	<field name="col1" class="java.lang.String"/>
+	<field name="col2" class="java.lang.String"/>
+	<field name="col3" class="java.lang.String"/>
+	<field name="col4" class="java.lang.String"/>
+	<field name="col5" class="java.lang.String"/>
+	<field name="col6" class="java.lang.String"/>
+	<field name="col7" class="java.lang.String"/>
+	<field name="col8" class="java.lang.String"/>
+	<field name="col9" class="java.lang.String"/>
+	<field name="col10" class="java.lang.String"/>
+	<field name="col11" class="java.lang.String"/>
+	<field name="col12" class="java.lang.String"/>
+	<field name="col13" class="java.lang.String"/>
+	<field name="col14" class="java.lang.String"/>
+	<background>
+		<band splitType="Stretch"/>
+	</background>
+	<title>
+		<band splitType="Stretch"/>
+	</title>
+	<pageHeader>
+		<band height="85" splitType="Stretch">
+			<!-- Formal Letterhead (Kop Surat) Block -->
+			<staticText>
+				<reportElement x="0" y="5" width="450" height="28" forecolor="#111111" uuid="1a2b3c4d-5e6f-7a8b-9c0d-1e2f3a4b5c6a"/>
+				<textElement verticalAlignment="Middle">
+					<font fontName="Segoe UI" size="18" isBold="true"/>
+				</textElement>
+				<text><![CDATA[PT. DeskHR Solutions]]></text>
+			</staticText>
+			<staticText>
+				<reportElement x="0" y="33" width="450" height="14" forecolor="#333333" uuid="1a2b3c4d-5e6f-7a8b-9c0d-1e2f3a4b5c6b"/>
+				<textElement verticalAlignment="Middle">
+					<font fontName="Segoe UI" size="9"/>
+				</textElement>
+				<text><![CDATA[Jl. Jenderal Sudirman Kav. 28, South Jakarta 12190]]></text>
+			</staticText>
+			<staticText>
+				<reportElement x="0" y="47" width="450" height="14" forecolor="#333333" uuid="1a2b3c4d-5e6f-7a8b-9c0d-1e2f3a4b5c6c"/>
+				<textElement verticalAlignment="Middle">
+					<font fontName="Segoe UI" size="9"/>
+				</textElement>
+				<text><![CDATA[Phone: (021) 5678-9012  |  Email: corporate@deskhrsolutions.co.id]]></text>
+			</staticText>
+
+			<!-- Right-side Report Metadata -->
+			<textField>
+				<reportElement x="500" y="5" width="302" height="25" forecolor="#111111" uuid="5fa77db8-8384-47b2-bdcf-8580dc2736fc"/>
+				<textElement textAlignment="Right" verticalAlignment="Middle">
+					<font fontName="Segoe UI" size="12" isBold="true"/>
+				</textElement>
+				<textFieldExpression><![CDATA[$P{reportTitle}]]></textFieldExpression>
+			</textField>
+			<textField>
+				<reportElement x="500" y="30" width="302" height="15" forecolor="#333333" uuid="88e0ec39-9d7e-407b-8919-66dc47a3f8dc"/>
+				<textElement textAlignment="Right" verticalAlignment="Middle">
+					<font fontName="Segoe UI" size="9"/>
+				</textElement>
+				<textFieldExpression><![CDATA["Date: " + $P{dateGenerated}]]></textFieldExpression>
+			</textField>
+
+			<!-- Formal Double-Line Separator (Kop Surat style) -->
+			<line>
+				<reportElement x="0" y="72" width="802" height="1" forecolor="#000000" uuid="bc2b3c4d-5e6f-7a8b-9c0d-1e2f3a4b5c6d"/>
+			</line>
+			<line>
+				<reportElement x="0" y="75" width="802" height="1" forecolor="#000000" uuid="bc2b3c4d-5e6f-7a8b-9c0d-1e2f3a4b5c6e"/>
+			</line>
+		</band>
+	</pageHeader>
+	<columnHeader>
+		<band height="25" splitType="Stretch">
+			<rectangle>
+				<reportElement x="0" y="0" width="802" height="25" forecolor="#F4F4F4" backcolor="#E8EEF5" uuid="c12b3c4d-5e6f-7a8b-9c0d-1e2f3a4b5c6d"/>
+			</rectangle>
+			<line>
+				<reportElement x="0" y="24" width="802" height="1" forecolor="#CCCCCC" uuid="bc2b3c4d-5e6f-7a8b-9c0d-1e2f3a4b5c6f"/>
+			</line>
+			<!-- Dynamic Headers with varying sizes and alignments mapped and aligned dynamically using variables -->
+			<textField isBlankWhenNull="true">
+				<reportElement x="0" y="0" width="80" height="25" uuid="1a2b3c4d-5e6f-7a8b-9c0d-1e2f3a4b5c60">
+					<printWhenExpression><![CDATA[$P{colCount} > 0]]></printWhenExpression>
+				</reportElement>
+				<textElement verticalAlignment="Middle">
+					<font fontName="Segoe UI" size="9" isBold="true"/>
+				</textElement>
+				<textFieldExpression><![CDATA[$P{colHeaders} != null && $P{colHeaders}.size() > 0 ? (String)$P{colHeaders}.get(0) : ""]]></textFieldExpression>
+			</textField>
+			<textField isBlankWhenNull="true">
+				<reportElement x="80" y="0" width="80" height="25" uuid="1a2b3c4d-5e6f-7a8b-9c0d-1e2f3a4b5c61">
+					<printWhenExpression><![CDATA[$P{colCount} > 1]]></printWhenExpression>
+				</reportElement>
+				<textElement verticalAlignment="Middle">
+					<font fontName="Segoe UI" size="9" isBold="true"/>
+				</textElement>
+				<textFieldExpression><![CDATA[$P{colHeaders} != null && $P{colHeaders}.size() > 1 ? (String)$P{colHeaders}.get(1) : ""]]></textFieldExpression>
+			</textField>
+			<textField isBlankWhenNull="true">
+				<reportElement x="160" y="0" width="80" height="25" uuid="1a2b3c4d-5e6f-7a8b-9c0d-1e2f3a4b5c62">
+					<printWhenExpression><![CDATA[$P{colCount} > 2]]></printWhenExpression>
+				</reportElement>
+				<textElement verticalAlignment="Middle">
+					<font fontName="Segoe UI" size="9" isBold="true"/>
+				</textElement>
+				<textFieldExpression><![CDATA[$P{colHeaders} != null && $P{colHeaders}.size() > 2 ? (String)$P{colHeaders}.get(2) : ""]]></textFieldExpression>
+			</textField>
+			<textField isBlankWhenNull="true">
+				<reportElement x="240" y="0" width="80" height="25" uuid="1a2b3c4d-5e6f-7a8b-9c0d-1e2f3a4b5c63">
+					<printWhenExpression><![CDATA[$P{colCount} > 3]]></printWhenExpression>
+				</reportElement>
+				<textElement verticalAlignment="Middle">
+					<font fontName="Segoe UI" size="9" isBold="true"/>
+				</textElement>
+				<textFieldExpression><![CDATA[$P{colHeaders} != null && $P{colHeaders}.size() > 3 ? (String)$P{colHeaders}.get(3) : ""]]></textFieldExpression>
+			</textField>
+			<textField isBlankWhenNull="true">
+				<reportElement x="320" y="0" width="80" height="25" uuid="1a2b3c4d-5e6f-7a8b-9c0d-1e2f3a4b5c64">
+					<printWhenExpression><![CDATA[$P{colCount} > 4]]></printWhenExpression>
+				</reportElement>
+				<textElement verticalAlignment="Middle">
+					<font fontName="Segoe UI" size="9" isBold="true"/>
+				</textElement>
+				<textFieldExpression><![CDATA[$P{colHeaders} != null && $P{colHeaders}.size() > 4 ? (String)$P{colHeaders}.get(4) : ""]]></textFieldExpression>
+			</textField>
+			<textField isBlankWhenNull="true">
+				<reportElement x="400" y="0" width="80" height="25" uuid="1a2b3c4d-5e6f-7a8b-9c0d-1e2f3a4b5c65">
+					<printWhenExpression><![CDATA[$P{colCount} > 5]]></printWhenExpression>
+				</reportElement>
+				<textElement verticalAlignment="Middle">
+					<font fontName="Segoe UI" size="9" isBold="true"/>
+				</textElement>
+				<textFieldExpression><![CDATA[$P{colHeaders} != null && $P{colHeaders}.size() > 5 ? (String)$P{colHeaders}.get(5) : ""]]></textFieldExpression>
+			</textField>
+			<textField isBlankWhenNull="true">
+				<reportElement x="480" y="0" width="80" height="25" uuid="1a2b3c4d-5e6f-7a8b-9c0d-1e2f3a4b5c66">
+					<printWhenExpression><![CDATA[$P{colCount} > 6]]></printWhenExpression>
+				</reportElement>
+				<textElement verticalAlignment="Middle">
+					<font fontName="Segoe UI" size="9" isBold="true"/>
+				</textElement>
+				<textFieldExpression><![CDATA[$P{colHeaders} != null && $P{colHeaders}.size() > 6 ? (String)$P{colHeaders}.get(6) : ""]]></textFieldExpression>
+			</textField>
+			<textField isBlankWhenNull="true">
+				<reportElement x="560" y="0" width="80" height="25" uuid="1a2b3c4d-5e6f-7a8b-9c0d-1e2f3a4b5c67">
+					<printWhenExpression><![CDATA[$P{colCount} > 7]]></printWhenExpression>
+				</reportElement>
+				<textElement verticalAlignment="Middle">
+					<font fontName="Segoe UI" size="9" isBold="true"/>
+				</textElement>
+				<textFieldExpression><![CDATA[$P{colHeaders} != null && $P{colHeaders}.size() > 7 ? (String)$P{colHeaders}.get(7) : ""]]></textFieldExpression>
+			</textField>
+			<textField isBlankWhenNull="true">
+				<reportElement x="640" y="0" width="80" height="25" uuid="1a2b3c4d-5e6f-7a8b-9c0d-1e2f3a4b5c68">
+					<printWhenExpression><![CDATA[$P{colCount} > 8]]></printWhenExpression>
+				</reportElement>
+				<textElement verticalAlignment="Middle">
+					<font fontName="Segoe UI" size="9" isBold="true"/>
+				</textElement>
+				<textFieldExpression><![CDATA[$P{colHeaders} != null && $P{colHeaders}.size() > 8 ? (String)$P{colHeaders}.get(8) : ""]]></textFieldExpression>
+			</textField>
+			<textField isBlankWhenNull="true">
+				<reportElement x="720" y="0" width="82" height="25" uuid="1a2b3c4d-5e6f-7a8b-9c0d-1e2f3a4b5c69">
+					<printWhenExpression><![CDATA[$P{colCount} > 9]]></printWhenExpression>
+				</reportElement>
+				<textElement verticalAlignment="Middle">
+					<font fontName="Segoe UI" size="9" isBold="true"/>
+				</textElement>
+				<textFieldExpression><![CDATA[$P{colHeaders} != null && $P{colHeaders}.size() > 9 ? (String)$P{colHeaders}.get(9) : ""]]></textFieldExpression>
+			</textField>
+		</band>
+	</columnHeader>
+	<detail>
+		<band height="20" splitType="Stretch">
+			<!-- Columns Details -->
+			<textField isBlankWhenNull="true">
+				<reportElement x="0" y="0" width="80" height="20" uuid="1a2b3c4d-5e6f-7a8b-9c0d-1e2f3a4b5c70">
+					<printWhenExpression><![CDATA[$P{colCount} > 0]]></printWhenExpression>
+				</reportElement>
+				<textElement verticalAlignment="Middle">
+					<font fontName="Segoe UI" size="8"/>
+				</textElement>
+				<textFieldExpression><![CDATA[$F{col0}]]></textFieldExpression>
+			</textField>
+			<textField isBlankWhenNull="true">
+				<reportElement x="80" y="0" width="80" height="20" uuid="1a2b3c4d-5e6f-7a8b-9c0d-1e2f3a4b5c71">
+					<printWhenExpression><![CDATA[$P{colCount} > 1]]></printWhenExpression>
+				</reportElement>
+				<textElement verticalAlignment="Middle">
+					<font fontName="Segoe UI" size="8"/>
+				</textElement>
+				<textFieldExpression><![CDATA[$F{col1}]]></textFieldExpression>
+			</textField>
+			<textField isBlankWhenNull="true">
+				<reportElement x="160" y="0" width="80" height="20" uuid="1a2b3c4d-5e6f-7a8b-9c0d-1e2f3a4b5c72">
+					<printWhenExpression><![CDATA[$P{colCount} > 2]]></printWhenExpression>
+				</reportElement>
+				<textElement verticalAlignment="Middle">
+					<font fontName="Segoe UI" size="8"/>
+				</textElement>
+				<textFieldExpression><![CDATA[$F{col2}]]></textFieldExpression>
+			</textField>
+			<textField isBlankWhenNull="true">
+				<reportElement x="240" y="0" width="80" height="20" uuid="1a2b3c4d-5e6f-7a8b-9c0d-1e2f3a4b5c73">
+					<printWhenExpression><![CDATA[$P{colCount} > 3]]></printWhenExpression>
+				</reportElement>
+				<textElement verticalAlignment="Middle">
+					<font fontName="Segoe UI" size="8"/>
+				</textElement>
+				<textFieldExpression><![CDATA[$F{col3}]]></textFieldExpression>
+			</textField>
+			<textField isBlankWhenNull="true">
+				<reportElement x="320" y="0" width="80" height="20" uuid="1a2b3c4d-5e6f-7a8b-9c0d-1e2f3a4b5c74">
+					<printWhenExpression><![CDATA[$P{colCount} > 4]]></printWhenExpression>
+				</reportElement>
+				<textElement verticalAlignment="Middle">
+					<font fontName="Segoe UI" size="8"/>
+				</textElement>
+				<textFieldExpression><![CDATA[$F{col4}]]></textFieldExpression>
+			</textField>
+			<textField isBlankWhenNull="true">
+				<reportElement x="400" y="0" width="80" height="20" uuid="1a2b3c4d-5e6f-7a8b-9c0d-1e2f3a4b5c75">
+					<printWhenExpression><![CDATA[$P{colCount} > 5]]></printWhenExpression>
+				</reportElement>
+				<textElement verticalAlignment="Middle">
+					<font fontName="Segoe UI" size="8"/>
+				</textElement>
+				<textFieldExpression><![CDATA[$F{col5}]]></textFieldExpression>
+			</textField>
+			<textField isBlankWhenNull="true">
+				<reportElement x="480" y="0" width="80" height="20" uuid="1a2b3c4d-5e6f-7a8b-9c0d-1e2f3a4b5c76">
+					<printWhenExpression><![CDATA[$P{colCount} > 6]]></printWhenExpression>
+				</reportElement>
+				<textElement verticalAlignment="Middle">
+					<font fontName="Segoe UI" size="8"/>
+				</textElement>
+				<textFieldExpression><![CDATA[$F{col6}]]></textFieldExpression>
+			</textField>
+			<textField isBlankWhenNull="true">
+				<reportElement x="560" y="0" width="80" height="20" uuid="1a2b3c4d-5e6f-7a8b-9c0d-1e2f3a4b5c77">
+					<printWhenExpression><![CDATA[$P{colCount} > 7]]></printWhenExpression>
+				</reportElement>
+				<textElement verticalAlignment="Middle">
+					<font fontName="Segoe UI" size="8"/>
+				</textElement>
+				<textFieldExpression><![CDATA[$F{col7}]]></textFieldExpression>
+			</textField>
+			<textField isBlankWhenNull="true">
+				<reportElement x="640" y="0" width="80" height="20" uuid="1a2b3c4d-5e6f-7a8b-9c0d-1e2f3a4b5c78">
+					<printWhenExpression><![CDATA[$P{colCount} > 8]]></printWhenExpression>
+				</reportElement>
+				<textElement verticalAlignment="Middle">
+					<font fontName="Segoe UI" size="8"/>
+				</textElement>
+				<textFieldExpression><![CDATA[$F{col8}]]></textFieldExpression>
+			</textField>
+			<textField isBlankWhenNull="true">
+				<reportElement x="720" y="0" width="82" height="20" uuid="1a2b3c4d-5e6f-7a8b-9c0d-1e2f3a4b5c79">
+					<printWhenExpression><![CDATA[$P{colCount} > 9]]></printWhenExpression>
+				</reportElement>
+				<textElement verticalAlignment="Middle">
+					<font fontName="Segoe UI" size="8"/>
+				</textElement>
+				<textFieldExpression><![CDATA[$F{col9}]]></textFieldExpression>
+			</textField>
+		</band>
+	</detail>
+	<columnFooter>
+		<band height="95" splitType="Stretch">
+			<textField isBlankWhenNull="true">
+				<reportElement x="550" y="10" width="252" height="20" uuid="1a2b3c4d-5e6f-7a8b-9c0d-1e2f3a4b5c80"/>
+				<textElement textAlignment="Center" verticalAlignment="Middle">
+					<font fontName="Segoe UI" size="10"/>
+				</textElement>
+				<textFieldExpression><![CDATA["Jakarta, " + $P{signDate}]]></textFieldExpression>
+			</textField>
+			<textField isBlankWhenNull="true">
+				<reportElement x="550" y="70" width="252" height="20" uuid="1a2b3c4d-5e6f-7a8b-9c0d-1e2f3a4b5c81"/>
+				<textElement textAlignment="Center" verticalAlignment="Middle">
+					<font fontName="Segoe UI" size="10" isBold="true" isUnderline="true"/>
+				</textElement>
+				<textFieldExpression><![CDATA[$P{exporterName}]]></textFieldExpression>
+			</textField>
+		</band>
+	</columnFooter>
+	<pageFooter>
+		<band height="30" splitType="Stretch">
+			<line>
+				<reportElement x="0" y="5" width="802" height="1" forecolor="#E0E0E0" uuid="9c2b3c4d-5e6f-7a8b-9c0d-1e2f3a4b5c6e"/>
+			</line>
+			<textField>
+				<reportElement x="0" y="10" width="400" height="20" forecolor="#666666" uuid="45fa77db-8384-47b2-bdcf-8580dc2736fc"/>
+				<textElement verticalAlignment="Middle">
+					<font fontName="Segoe UI" size="8"/>
+				</textElement>
+				<textFieldExpression><![CDATA["Total Records: " + $P{totalRows}]]></textFieldExpression>
+			</textField>
+			<textField evaluationTime="Report">
+				<reportElement x="760" y="10" width="42" height="20" forecolor="#666666" uuid="ef64ec39-9d7e-407b-8919-66dc47a3f8db"/>
+				<textElement textAlignment="Left" verticalAlignment="Middle">
+					<font fontName="Segoe UI" size="8"/>
+				</textElement>
+				<textFieldExpression><![CDATA[" of " + $V{PAGE_NUMBER}]]></textFieldExpression>
+			</textField>
+			<textField>
+				<reportElement x="600" y="10" width="160" height="20" forecolor="#666666" uuid="ef64ec39-9d7e-407b-8919-66dc47a3f8dc"/>
+				<textElement textAlignment="Right" verticalAlignment="Middle">
+					<font fontName="Segoe UI" size="8"/>
+				</textElement>
+				<textFieldExpression><![CDATA["Page " + $V{PAGE_NUMBER}]]></textFieldExpression>
+			</textField>
+		</band>
+	</pageFooter>
+	<summary>
+		<band splitType="Stretch"/>
+	</summary>
+</jasperReport>

@@ -199,10 +199,10 @@ public class ReportsPanel extends JPanel {
         btnExportCSV = new JButton("Export CSV");
         AppStyles.styleSuccessButton(btnExportCSV);
 
-        btnExportPDF = new JButton("PDF");
-        AppStyles.styleButton(btnExportPDF, AppStyles.SECONDARY);
+        btnExportPDF = new JButton("Preview PDF");
+        AppStyles.styleSuccessButton(btnExportPDF); // Same styled green look or secondary styled
         btnExportPDF.setEnabled(false);
-        btnExportPDF.setToolTipText("Planned for Phase 2 (JasperReports).");
+        btnExportPDF.setToolTipText("Preview report using JasperReports Viewer and save to PDF");
 
         btnExportExcel = new JButton("Excel");
         AppStyles.styleButton(btnExportExcel, AppStyles.SECONDARY);
@@ -382,6 +382,7 @@ public class ReportsPanel extends JPanel {
         cmbReportType.addActionListener(e -> updateFilterVisibility());
         btnGenerate.addActionListener(e -> generateAndDisplay());
         btnExportCSV.addActionListener(e -> exportCSV());
+        btnExportPDF.addActionListener(e -> exportPDF());
     }
 
     private void updateFilterVisibility() {
@@ -454,6 +455,7 @@ public class ReportsPanel extends JPanel {
                         "Report Result", JOptionPane.INFORMATION_MESSAGE);
                 tblPreview.setModel(new DefaultTableModel());
                 currentResult = null;
+                btnExportPDF.setEnabled(false);
                 lblStatus.setText("No records found.");
                 return;
             }
@@ -523,6 +525,7 @@ public class ReportsPanel extends JPanel {
 
         tblPreview.setModel(model);
         autoResizeColumns();
+        btnExportPDF.setEnabled(true);
         lblStatus.setText("\u25B6 " + rows.size() + " row(s) found");
     }
 
@@ -603,6 +606,48 @@ public class ReportsPanel extends JPanel {
         }
     }
 
+    private void exportPDF() {
+        if (currentResult == null || currentResult.isEmpty()) {
+            JOptionPane.showMessageDialog(ReportsPanel.this,
+                    "No data to preview/export. Generate the report first.",
+                    "Export PDF", JOptionPane.WARNING_MESSAGE);
+            return;
+        }
+
+        lblStatus.setText("Generating Report Preview...");
+        
+        SwingWorker<net.sf.jasperreports.engine.JasperPrint, Void> worker = new SwingWorker<>() {
+            @Override
+            protected net.sf.jasperreports.engine.JasperPrint doInBackground() throws Exception {
+                hris.store.JasperExportService exportService = new hris.store.JasperExportService();
+                String title = cmbReportType.getSelectedItem().toString();
+                return exportService.getJasperPrint(currentResult, title, null);
+            }
+
+            @Override
+            protected void done() {
+                try {
+                    net.sf.jasperreports.engine.JasperPrint jasperPrint = get();
+                    lblStatus.setText("\u25B6 Previewing report...");
+                    
+                    // Show standard JasperReports Viewer Dialog
+                    net.sf.jasperreports.view.JasperViewer viewer = new net.sf.jasperreports.view.JasperViewer(jasperPrint, false);
+                    viewer.setTitle("DeskHR Report Preview - " + cmbReportType.getSelectedItem().toString());
+                    viewer.setLocationRelativeTo(ReportsPanel.this);
+                    viewer.setVisible(true);
+                    
+                } catch (Exception ex) {
+                    logger.log(java.util.logging.Level.SEVERE, "Failed to preview PDF", ex);
+                    lblStatus.setText("PDF Preview failed.");
+                    JOptionPane.showMessageDialog(ReportsPanel.this,
+                            "Failed to generate preview:\n" + ex.getMessage(),
+                            "Preview Error", JOptionPane.ERROR_MESSAGE);
+                }
+            }
+        };
+        worker.execute();
+    }
+
     private String escapeCsv(String value) {
         if (value == null) return "";
         if (value.contains(",") || value.contains("\"") || value.contains("\n") || value.contains("\r")) {
@@ -614,25 +659,25 @@ public class ReportsPanel extends JPanel {
     private String buildFilterDescription() {
         List<String> parts = new ArrayList<>();
         if (lblStartDate.isVisible()) {
-            parts.add("Date Range=" + dateStart.getText() + " to " + dateEnd.getText());
+            parts.add("Period " + dateStart.getText() + " to " + dateEnd.getText());
         }
         if (lblYear.isVisible()) {
-            parts.add("Year=" + cmbYear.getSelectedItem());
+            parts.add("Year " + cmbYear.getSelectedItem());
         }
         if (lblMonth.isVisible()) {
-            parts.add("Month=" + cmbMonth.getSelectedItem());
+            parts.add("Month " + cmbMonth.getSelectedItem());
         }
-        parts.add("Department=" + getSelectedValue(cmbDepartment));
+        parts.add("Department of " + getSelectedValue(cmbDepartment));
         if (lblEmployee.isVisible()) {
-            parts.add("Employee=" + getSelectedNip());
+            parts.add("Employee: " + getSelectedNip());
         }
         if (lblFilterStatus.isVisible()) {
-            parts.add("Status=" + getSelectedValue(cmbStatusFilter));
+            parts.add("Status: " + getSelectedValue(cmbStatusFilter));
         }
         if (lblLeaveType.isVisible()) {
-            parts.add("Leave Type=" + getSelectedValue(cmbLeaveType));
+            parts.add("Leave Type: " + getSelectedValue(cmbLeaveType));
         }
-        return String.join(", ", parts);
+        return String.join("; ", parts);
     }
 
     private String getSelectedValue(JComboBox<String> combo) {
