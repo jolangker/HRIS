@@ -38,8 +38,8 @@ public class JasperExportService implements ReportExportService {
         }
 
         JasperReport jasperReport = getCompiledReport();
-        String dateGenerated = new SimpleDateFormat("dd MMMM yyyy", java.util.Locale.ENGLISH).format(new Date());
-        String signDate = new SimpleDateFormat("dd MMMM yyyy", java.util.Locale.ENGLISH).format(new Date());
+        String dateGenerated = new SimpleDateFormat("dd MMMM yyyy", new java.util.Locale("id", "ID")).format(new Date());
+        String signDate = new SimpleDateFormat("dd MMMM yyyy", new java.util.Locale("id", "ID")).format(new Date());
 
         Map<String, Object> parameters = JasperReportDataConverter.convert(report, title, filterDescription, dateGenerated);
         
