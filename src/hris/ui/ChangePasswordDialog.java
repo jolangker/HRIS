@@ -1,90 +1,141 @@
-/*
- * Click nbfs://nbhost/SystemFileSystem/Templates/Licenses/license-default.txt to change this license
- * Click nbfs://nbhost/SystemFileSystem/Templates/GUIForms/JDialog.java to edit this template
- */
 package hris.ui;
 
 import hris.auth.AuthSession;
 import hris.model.Staff;
 import hris.store.StaffStore;
+import hris.ui.components.InlineBanner;
+import hris.ui.components.UiButtons;
+import java.awt.*;
+import javax.swing.*;
+import javax.swing.border.EmptyBorder;
+import javax.swing.event.DocumentEvent;
+import javax.swing.event.DocumentListener;
 
 /**
- *
- * @author User
+ * Swiss Daylight modal dialog for changing the logged-in user's password.
  */
-public class ChangePasswordDialog extends javax.swing.JDialog {
+public class ChangePasswordDialog extends JDialog {
 
     private final StaffStore store;
     private boolean passwordChanged = false;
 
-    /**
-     * Creates new form ChangePasswordDialog
-     */
-    public ChangePasswordDialog(java.awt.Frame parent, StaffStore store) {
-        super(parent, true);
+    private JPasswordField oldField;
+    private JPasswordField newField;
+    private JPasswordField confirmField;
+    private InlineBanner banner;
+
+    public ChangePasswordDialog(Frame parent, StaffStore store) {
+        super(parent, "Change Password", true);
         this.store = store;
-        initComponents();
-        postInit();
+        buildUi();
     }
 
-    private void postInit() {
-        getRootPane().setDefaultButton(jButtonSave);
+    private void buildUi() {
+        setSize(430, 380);
+        setLocationRelativeTo(getOwner());
 
-        AppStyles.styleSuccessButton(jButtonSave);
-        AppStyles.styleSecondaryButton(jButtonCancel);
-        AppStyles.stylePasswordField(jPasswordOld);
-        AppStyles.stylePasswordField(jPasswordNew);
-        AppStyles.stylePasswordField(jPasswordConfirm);
+        JPanel root = new JPanel(new BorderLayout(0, 12));
+        root.setBackground(AppTheme.SURFACE);
+        root.setBorder(new EmptyBorder(20, 24, 20, 24));
 
-        jButtonSave.addActionListener(e -> doSave());
-        jButtonCancel.addActionListener(e -> dispose());
+        JPanel top = new JPanel();
+        top.setLayout(new BoxLayout(top, BoxLayout.Y_AXIS));
+        top.setOpaque(false);
 
-        jPasswordConfirm.addActionListener(e -> doSave());
+        JLabel title = new JLabel("Change Password");
+        title.setFont(AppTheme.FONT_PAGE_TITLE);
+        title.setForeground(AppTheme.TEXT_PRIMARY);
+        title.setAlignmentX(Component.LEFT_ALIGNMENT);
+        top.add(title);
+
+        JLabel sub = new JLabel("Enter your current password and choose a new password.");
+        sub.setFont(AppTheme.FONT_SMALL);
+        sub.setForeground(AppTheme.TEXT_SECONDARY);
+        sub.setAlignmentX(Component.LEFT_ALIGNMENT);
+        top.add(Box.createVerticalStrut(2));
+        top.add(sub);
+
+        banner = new InlineBanner();
+        banner.setAlignmentX(Component.LEFT_ALIGNMENT);
+        top.add(Box.createVerticalStrut(10));
+        top.add(banner);
+        root.add(top, BorderLayout.NORTH);
+
+        oldField = new JPasswordField();
+        AppStyles.stylePasswordField(oldField);
+        newField = new JPasswordField();
+        AppStyles.stylePasswordField(newField);
+        confirmField = new JPasswordField();
+        AppStyles.stylePasswordField(confirmField);
+
+        JPanel form = new JPanel();
+        form.setLayout(new BoxLayout(form, BoxLayout.Y_AXIS));
+        form.setOpaque(false);
+
+        addField(form, "Current Password", oldField);
+        addField(form, "New Password", newField);
+        addField(form, "Confirm New Password", confirmField);
+        root.add(form, BorderLayout.CENTER);
+
+        JPanel footer = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
+        footer.setOpaque(false);
+        JButton cancelBtn = UiButtons.secondary("Cancel");
+        cancelBtn.addActionListener(e -> dispose());
+        JButton saveBtn = UiButtons.primary("Update Password");
+        saveBtn.addActionListener(e -> doSave());
+        footer.add(cancelBtn);
+        footer.add(saveBtn);
+        root.add(footer, BorderLayout.SOUTH);
+
+        DocumentListener clear = new DocumentListener() {
+            @Override public void insertUpdate(DocumentEvent e) { banner.clear(); }
+            @Override public void removeUpdate(DocumentEvent e) { banner.clear(); }
+            @Override public void changedUpdate(DocumentEvent e) { banner.clear(); }
+        };
+        oldField.getDocument().addDocumentListener(clear);
+        newField.getDocument().addDocumentListener(clear);
+        confirmField.getDocument().addDocumentListener(clear);
+        confirmField.addActionListener(e -> doSave());
+
+        setContentPane(root);
+        getRootPane().setDefaultButton(saveBtn);
+    }
+
+    private void addField(JPanel form, String label, JPasswordField field) {
+        JLabel lbl = new JLabel(label);
+        lbl.setFont(AppTheme.FONT_SMALL_BOLD);
+        lbl.setForeground(AppTheme.TEXT_PRIMARY);
+        lbl.setAlignmentX(Component.LEFT_ALIGNMENT);
+        field.setAlignmentX(Component.LEFT_ALIGNMENT);
+        field.setMaximumSize(new Dimension(Integer.MAX_VALUE, 36));
+        form.add(lbl);
+        form.add(Box.createVerticalStrut(4));
+        form.add(field);
+        form.add(Box.createVerticalStrut(12));
     }
 
     private void doSave() {
-        String oldPassword = new String(jPasswordOld.getPassword()).trim();
-        String newPassword = new String(jPasswordNew.getPassword()).trim();
-        String confirmPassword = new String(jPasswordConfirm.getPassword()).trim();
+        String oldPassword = new String(oldField.getPassword()).trim();
+        String newPassword = new String(newField.getPassword()).trim();
+        String confirmPassword = new String(confirmField.getPassword()).trim();
 
-        if (oldPassword.isEmpty()) {
-            javax.swing.JOptionPane.showMessageDialog(this,
-                    "Old password is required.",
-                    "Validation Error", javax.swing.JOptionPane.ERROR_MESSAGE);
-            return;
-        }
-        if (newPassword.isEmpty()) {
-            javax.swing.JOptionPane.showMessageDialog(this,
-                    "New password is required.",
-                    "Validation Error", javax.swing.JOptionPane.ERROR_MESSAGE);
-            return;
-        }
-        if (!newPassword.equals(confirmPassword)) {
-            javax.swing.JOptionPane.showMessageDialog(this,
-                    "New password and confirmation do not match.",
-                    "Validation Error", javax.swing.JOptionPane.ERROR_MESSAGE);
-            return;
-        }
+        if (oldPassword.isEmpty()) { banner.showError("Current password is required."); oldField.requestFocusInWindow(); return; }
+        if (newPassword.isEmpty()) { banner.showError("New password is required."); newField.requestFocusInWindow(); return; }
+        if (!newPassword.equals(confirmPassword)) { banner.showError("New password and confirmation do not match."); confirmField.requestFocusInWindow(); return; }
 
         Staff currentUser = AuthSession.getInstance().getCurrentUser();
-        if (currentUser == null) {
-            return;
-        }
+        if (currentUser == null) return;
 
         String currentHash = StaffStore.hashPassword(oldPassword);
         if (currentUser.getPasswordHash() == null || !currentUser.getPasswordHash().equals(currentHash)) {
-            javax.swing.JOptionPane.showMessageDialog(this,
-                    "Old password is incorrect.",
-                    "Validation Error", javax.swing.JOptionPane.ERROR_MESSAGE);
+            banner.showError("Current password is incorrect.");
+            oldField.setText("");
+            oldField.requestFocusInWindow();
             return;
         }
 
         store.updatePassword(currentUser.getNip(), newPassword);
         currentUser.setPasswordHash(StaffStore.hashPassword(newPassword));
-
-        javax.swing.JOptionPane.showMessageDialog(this,
-                "Password changed successfully.",
-                "Success", javax.swing.JOptionPane.INFORMATION_MESSAGE);
         passwordChanged = true;
         dispose();
     }
@@ -92,102 +143,4 @@ public class ChangePasswordDialog extends javax.swing.JDialog {
     public boolean isPasswordChanged() {
         return passwordChanged;
     }
-
-    /**
-     * This method is called from within the constructor to initialize the form.
-     * WARNING: Do NOT modify this code. The content of this method is always
-     * regenerated by the Form Editor.
-     */
-    @SuppressWarnings("unchecked")
-    // <editor-fold defaultstate="collapsed" desc="Generated Code">//GEN-BEGIN:initComponents
-    private void initComponents() {
-
-        jLabelTitle = new javax.swing.JLabel();
-        jLabelOldPassword = new javax.swing.JLabel();
-        jPasswordOld = new javax.swing.JPasswordField();
-        jLabelNewPassword = new javax.swing.JLabel();
-        jPasswordNew = new javax.swing.JPasswordField();
-        jLabelConfirmPassword = new javax.swing.JLabel();
-        jPasswordConfirm = new javax.swing.JPasswordField();
-        jButtonSave = new javax.swing.JButton();
-        jButtonCancel = new javax.swing.JButton();
-
-        setTitle("Change Password");
-
-        jLabelTitle.setFont(new java.awt.Font("Segoe UI", 1, 16)); // NOI18N
-        jLabelTitle.setHorizontalAlignment(javax.swing.SwingConstants.CENTER);
-        jLabelTitle.setText("Change Password");
-
-        jLabelOldPassword.setText("Old Password:");
-
-        jLabelNewPassword.setText("New Password:");
-
-        jLabelConfirmPassword.setText("Confirm New Password:");
-
-        jButtonSave.setText("Save");
-
-        jButtonCancel.setText("Cancel");
-
-        javax.swing.GroupLayout layout = new javax.swing.GroupLayout(getContentPane());
-        getContentPane().setLayout(layout);
-        layout.setHorizontalGroup(
-            layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
-            .addGroup(layout.createSequentialGroup()
-                .addContainerGap()
-                .addGroup(layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
-                    .addComponent(jLabelTitle)
-                    .addGroup(layout.createSequentialGroup()
-                        .addGroup(layout.createParallelGroup(javax.swing.GroupLayout.Alignment.TRAILING)
-                            .addComponent(jLabelOldPassword)
-                            .addComponent(jLabelNewPassword)
-                            .addComponent(jLabelConfirmPassword))
-                        .addGap(18, 18, 18)
-                        .addGroup(layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
-                            .addComponent(jPasswordOld, javax.swing.GroupLayout.PREFERRED_SIZE, 250, javax.swing.GroupLayout.PREFERRED_SIZE)
-                            .addComponent(jPasswordNew, javax.swing.GroupLayout.PREFERRED_SIZE, 250, javax.swing.GroupLayout.PREFERRED_SIZE)
-                            .addComponent(jPasswordConfirm, javax.swing.GroupLayout.PREFERRED_SIZE, 250, javax.swing.GroupLayout.PREFERRED_SIZE)))
-                    .addGroup(layout.createSequentialGroup()
-                        .addComponent(jButtonSave, javax.swing.GroupLayout.PREFERRED_SIZE, 100, javax.swing.GroupLayout.PREFERRED_SIZE)
-                        .addGap(18, 18, 18)
-                        .addComponent(jButtonCancel, javax.swing.GroupLayout.PREFERRED_SIZE, 100, javax.swing.GroupLayout.PREFERRED_SIZE)))
-                .addContainerGap())
-        );
-        layout.setVerticalGroup(
-            layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
-            .addGroup(layout.createSequentialGroup()
-                .addGap(20, 20, 20)
-                .addComponent(jLabelTitle)
-                .addGap(20, 20, 20)
-                .addGroup(layout.createParallelGroup(javax.swing.GroupLayout.Alignment.BASELINE)
-                    .addComponent(jLabelOldPassword)
-                    .addComponent(jPasswordOld, javax.swing.GroupLayout.PREFERRED_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.PREFERRED_SIZE))
-                .addGap(12, 12, 12)
-                .addGroup(layout.createParallelGroup(javax.swing.GroupLayout.Alignment.BASELINE)
-                    .addComponent(jLabelNewPassword)
-                    .addComponent(jPasswordNew, javax.swing.GroupLayout.PREFERRED_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.PREFERRED_SIZE))
-                .addGap(12, 12, 12)
-                .addGroup(layout.createParallelGroup(javax.swing.GroupLayout.Alignment.BASELINE)
-                    .addComponent(jLabelConfirmPassword)
-                    .addComponent(jPasswordConfirm, javax.swing.GroupLayout.PREFERRED_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.PREFERRED_SIZE))
-                .addGap(20, 20, 20)
-                .addGroup(layout.createParallelGroup(javax.swing.GroupLayout.Alignment.BASELINE)
-                    .addComponent(jButtonSave)
-                    .addComponent(jButtonCancel))
-                .addContainerGap(20, Short.MAX_VALUE))
-        );
-
-        pack();
-    }// </editor-fold>//GEN-END:initComponents
-
-    // Variables declaration - do not modify//GEN-BEGIN:variables
-    private javax.swing.JButton jButtonCancel;
-    private javax.swing.JButton jButtonSave;
-    private javax.swing.JLabel jLabelConfirmPassword;
-    private javax.swing.JLabel jLabelNewPassword;
-    private javax.swing.JLabel jLabelOldPassword;
-    private javax.swing.JLabel jLabelTitle;
-    private javax.swing.JPasswordField jPasswordConfirm;
-    private javax.swing.JPasswordField jPasswordNew;
-    private javax.swing.JPasswordField jPasswordOld;
-    // End of variables declaration//GEN-END:variables
 }

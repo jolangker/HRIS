@@ -1,7 +1,3 @@
-/*
- * Click nbfs://nbhost/SystemFileSystem/Templates/Licenses/license-default.txt to change this license
- * Click nbfs://nbhost/SystemFileSystem/Templates/GUIForms/JPanel.java to edit this template
- */
 package hris.ui;
 
 import hris.model.LeaveBalance;
@@ -9,21 +5,21 @@ import hris.model.LeaveRequest;
 import hris.model.MasterData;
 import hris.model.Staff;
 import hris.store.LeaveStore;
-
-import org.jdesktop.swingx.JXDatePicker;
-
-import javax.swing.*;
-import javax.swing.table.DefaultTableModel;
+import hris.store.StaffStore;
+import hris.ui.components.*;
 import java.awt.*;
-import java.text.SimpleDateFormat;
-import java.util.Calendar;
+import java.time.LocalDate;
+import java.time.temporal.ChronoUnit;
 import java.util.List;
+import javax.swing.*;
+import javax.swing.border.EmptyBorder;
+import javax.swing.table.DefaultTableModel;
 
 /**
- *
- * @author User
+ * Swiss Daylight Leave Management module.
+ * Replaces legacy SwingX JXDatePicker with FlatLaf-native DatePickerField.
  */
-public class LeavePanel extends javax.swing.JPanel {
+public class LeavePanel extends JPanel {
 
     private final LeaveStore leaveStore;
     private final Staff currentUser;
@@ -31,61 +27,56 @@ public class LeavePanel extends javax.swing.JPanel {
 
     private JTabbedPane tabbedPane;
 
-    // My Requests tab
     private JTable myRequestsTable;
     private DefaultTableModel myRequestsModel;
     private JComboBox<String> myStatusFilter;
 
-    // Balances tab
     private JTable balanceTable;
     private DefaultTableModel balanceModel;
     private JComboBox<Integer> balanceYearCombo;
 
-    // All Requests tab (admin)
     private JTable allRequestsTable;
     private DefaultTableModel allRequestsModel;
     private JComboBox<String> allStatusFilter;
 
-    // Manage Balances tab (admin)
     private JComboBox<Integer> manageYearCombo;
     private JComboBox<String> manageEmployeeCombo;
     private JComboBox<String> manageLeaveTypeCombo;
     private JTextField manageEntitlementField;
+    private InlineBanner manageBanner;
 
     private static final String[] STATUS_OPTIONS = {"All", "Pending", "Approved", "Rejected"};
     private static final String[] MY_REQUESTS_COLUMNS = {
-        "Leave Type", "Start Date", "End Date", "Days", "Reason",
-        "Status", "Requested At", "Reviewed By", "Reviewed At"
+            "Leave Type", "Start Date", "End Date", "Days", "Reason",
+            "Status", "Requested At", "Reviewed By", "Reviewed At"
     };
     private static final String[] BALANCE_COLUMNS = {
-        "Leave Type", "Entitlement", "Used", "Pending", "Remaining"
+            "Leave Type", "Entitlement", "Used", "Pending", "Remaining"
     };
     private static final String[] ALL_REQUESTS_COLUMNS = {
-        "NIP", "Employee Name", "Leave Type", "Start Date", "End Date",
-        "Days", "Reason", "Status", "Requested At", "Reviewed By", "Reviewed At"
+            "NIP", "Employee Name", "Leave Type", "Start Date", "End Date",
+            "Days", "Reason", "Status", "Requested At", "Reviewed By", "Reviewed At"
     };
 
-    /**
-     * Creates new form LeavePanel
-     */
     public LeavePanel(LeaveStore leaveStore, Staff currentUser) {
         this.leaveStore = leaveStore;
         this.currentUser = currentUser;
         this.isAdmin = "Admin".equals(currentUser.getRole());
-        initComponents();
-        postInit();
+        buildUi();
+        refreshCurrentTab();
     }
 
-    private void postInit() {
-        setLayout(new BorderLayout(10, 10));
-        setBorder(BorderFactory.createEmptyBorder(10, 10, 10, 10));
+    private void buildUi() {
+        setLayout(new BorderLayout());
+        setBackground(AppTheme.CANVAS);
+        setBorder(new EmptyBorder(16, 24, 24, 24));
 
         tabbedPane = new JTabbedPane();
-        tabbedPane.setFont(new Font("Segoe UI", Font.PLAIN, 13));
+        AppStyles.styleTabbedPane(tabbedPane);
+        tabbedPane.setBackground(AppTheme.CANVAS);
 
         tabbedPane.addTab("My Requests", createMyRequestsPanel());
         tabbedPane.addTab("Balances", createBalancesPanel());
-
         if (isAdmin) {
             tabbedPane.addTab("All Requests", createAllRequestsPanel());
             tabbedPane.addTab("Manage Balances", createManageBalancesPanel());
@@ -93,380 +84,379 @@ public class LeavePanel extends javax.swing.JPanel {
 
         tabbedPane.addChangeListener(e -> refreshCurrentTab());
         add(tabbedPane, BorderLayout.CENTER);
-
-        refreshCurrentTab();
     }
 
     private void refreshCurrentTab() {
         int idx = tabbedPane.getSelectedIndex();
+        if (idx < 0) return;
         String title = tabbedPane.getTitleAt(idx);
-        if ("My Requests".equals(title)) {
-            loadMyRequests();
-        } else if ("Balances".equals(title)) {
-            loadBalances();
-        } else if ("All Requests".equals(title)) {
-            loadAllRequests();
-        } else if ("Manage Balances".equals(title)) {
-            refreshManageBalances();
-        }
+        try {
+            if ("My Requests".equals(title)) {
+                loadMyRequests();
+            } else if ("Balances".equals(title)) {
+                loadBalances();
+            } else if ("All Requests".equals(title)) {
+                loadAllRequests();
+            } else if ("Manage Balances".equals(title)) {
+                refreshEmployeeCombo();
+            }
+        } catch (Exception ignored) {}
     }
 
     private JPanel createMyRequestsPanel() {
-        JPanel panel = new JPanel(new BorderLayout(10, 10));
+        JPanel panel = new JPanel(new BorderLayout(0, 14));
+        panel.setBackground(AppTheme.CANVAS);
+        panel.setBorder(new EmptyBorder(16, 0, 0, 0));
 
-        JPanel toolbar = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 5));
-        toolbar.setBorder(BorderFactory.createEmptyBorder(5, 5, 5, 5));
+        JPanel toolbar = new JPanel(new BorderLayout(12, 0));
+        toolbar.setOpaque(false);
 
-        JButton newBtn = AppStyles.makeRoundedButton("New Leave Request", AppStyles.PRIMARY);
-        newBtn.addActionListener(e -> showNewLeaveDialog());
-        toolbar.add(newBtn);
-
-        JLabel filterLabel = new JLabel("Filter:");
-        filterLabel.setFont(new Font("Segoe UI", Font.PLAIN, 13));
-        toolbar.add(filterLabel);
-
+        JPanel left = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 0));
+        left.setOpaque(false);
+        left.add(filterLabel("Status:"));
         myStatusFilter = new JComboBox<>(STATUS_OPTIONS);
         AppStyles.styleComboBox(myStatusFilter);
+        myStatusFilter.setPreferredSize(new Dimension(130, 34));
         myStatusFilter.addActionListener(e -> loadMyRequests());
-        toolbar.add(myStatusFilter);
+        left.add(myStatusFilter);
 
-        JButton refreshBtn = AppStyles.makeRoundedButton("Refresh", AppStyles.SECONDARY);
+        JButton refreshBtn = UiButtons.iconButton(Icons.get("refresh", 14, AppTheme.TEXT_SECONDARY), "Refresh");
         refreshBtn.addActionListener(e -> loadMyRequests());
-        toolbar.add(refreshBtn);
+        left.add(refreshBtn);
+        toolbar.add(left, BorderLayout.WEST);
+
+        JButton newBtn = UiButtons.primary("New Leave Request", Icons.get("plus", 15, Color.WHITE));
+        newBtn.addActionListener(e -> showNewLeaveDialog());
+        toolbar.add(newBtn, BorderLayout.EAST);
 
         panel.add(toolbar, BorderLayout.NORTH);
 
-        myRequestsModel = new DefaultTableModel(MY_REQUESTS_COLUMNS, 0) {
-            @Override
-            public boolean isCellEditable(int row, int column) {
-                return false;
-            }
-        };
+        myRequestsModel = readOnlyModel(MY_REQUESTS_COLUMNS);
         myRequestsTable = new JTable(myRequestsModel);
-        AppStyles.styleTable(myRequestsTable);
+        ModernTable.apply(myRequestsTable);
         myRequestsTable.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
         myRequestsTable.setAutoResizeMode(JTable.AUTO_RESIZE_OFF);
-        for (int i = 0; i < MY_REQUESTS_COLUMNS.length; i++) {
-            myRequestsTable.getColumnModel().getColumn(i).setPreferredWidth(120);
-        }
-        myRequestsTable.getColumnModel().getColumn(4).setPreferredWidth(200);
-        myRequestsTable.getColumnModel().getColumn(6).setPreferredWidth(130);
-        myRequestsTable.getColumnModel().getColumn(8).setPreferredWidth(130);
 
-        JScrollPane myRequestsScroll = new JScrollPane(myRequestsTable);
-        AppStyles.styleScrollPane(myRequestsScroll);
-        panel.add(myRequestsScroll, BorderLayout.CENTER);
+        int[] widths = {120, 105, 105, 65, 220, 105, 145, 130, 145};
+        for (int i = 0; i < widths.length; i++) {
+            myRequestsTable.getColumnModel().getColumn(i).setPreferredWidth(widths[i]);
+        }
+        ModernTable.setMonoColumn(myRequestsTable, 1);
+        ModernTable.setMonoColumn(myRequestsTable, 2);
+        ModernTable.setMonoColumn(myRequestsTable, 3);
+        ModernTable.setStatusColumn(myRequestsTable, 5);
+        ModernTable.setMonoColumn(myRequestsTable, 6);
+        ModernTable.setMonoColumn(myRequestsTable, 8);
+
+        CardPanel card = new CardPanel(new BorderLayout());
+        card.add(ModernTable.wrapInScrollPane(myRequestsTable), BorderLayout.CENTER);
+        panel.add(card, BorderLayout.CENTER);
         return panel;
     }
 
     private JPanel createBalancesPanel() {
-        JPanel panel = new JPanel(new BorderLayout(10, 10));
+        JPanel panel = new JPanel(new BorderLayout(0, 14));
+        panel.setBackground(AppTheme.CANVAS);
+        panel.setBorder(new EmptyBorder(16, 0, 0, 0));
 
-        JPanel toolbar = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 5));
-        toolbar.setBorder(BorderFactory.createEmptyBorder(5, 5, 5, 5));
-
-        JLabel yearLabel = new JLabel("Year:");
-        yearLabel.setFont(new Font("Segoe UI", Font.PLAIN, 13));
-        toolbar.add(yearLabel);
-
-        int currentYear = java.time.LocalDate.now().getYear();
+        JPanel toolbar = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 0));
+        toolbar.setOpaque(false);
+        toolbar.add(filterLabel("Year:"));
+        int currentYear = LocalDate.now().getYear();
         balanceYearCombo = new JComboBox<>(new Integer[]{currentYear - 1, currentYear, currentYear + 1});
         balanceYearCombo.setSelectedItem(currentYear);
         AppStyles.styleComboBox(balanceYearCombo);
+        balanceYearCombo.setPreferredSize(new Dimension(110, 34));
         balanceYearCombo.addActionListener(e -> loadBalances());
         toolbar.add(balanceYearCombo);
 
-        JButton refreshBtn = AppStyles.makeRoundedButton("Refresh", AppStyles.SECONDARY);
+        JButton refreshBtn = UiButtons.iconButton(Icons.get("refresh", 14, AppTheme.TEXT_SECONDARY), "Refresh");
         refreshBtn.addActionListener(e -> loadBalances());
         toolbar.add(refreshBtn);
-
         panel.add(toolbar, BorderLayout.NORTH);
 
-        balanceModel = new DefaultTableModel(BALANCE_COLUMNS, 0) {
-            @Override
-            public boolean isCellEditable(int row, int column) {
-                return false;
-            }
-        };
+        balanceModel = readOnlyModel(BALANCE_COLUMNS);
         balanceTable = new JTable(balanceModel);
-        AppStyles.styleTable(balanceTable);
+        ModernTable.apply(balanceTable);
         balanceTable.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
-        balanceTable.setAutoResizeMode(JTable.AUTO_RESIZE_OFF);
-        for (int i = 0; i < BALANCE_COLUMNS.length; i++) {
-            balanceTable.getColumnModel().getColumn(i).setPreferredWidth(140);
-        }
+        ModernTable.setMonoColumn(balanceTable, 1);
+        ModernTable.setMonoColumn(balanceTable, 2);
+        ModernTable.setMonoColumn(balanceTable, 3);
+        ModernTable.setMonoColumn(balanceTable, 4);
 
-        JScrollPane balanceScroll = new JScrollPane(balanceTable);
-        AppStyles.styleScrollPane(balanceScroll);
-        panel.add(balanceScroll, BorderLayout.CENTER);
+        CardPanel card = new CardPanel(new BorderLayout());
+        card.add(ModernTable.wrapInScrollPane(balanceTable), BorderLayout.CENTER);
+        panel.add(card, BorderLayout.CENTER);
         return panel;
     }
 
     private JPanel createAllRequestsPanel() {
-        JPanel panel = new JPanel(new BorderLayout(10, 10));
+        JPanel panel = new JPanel(new BorderLayout(0, 14));
+        panel.setBackground(AppTheme.CANVAS);
+        panel.setBorder(new EmptyBorder(16, 0, 0, 0));
 
-        JPanel toolbar = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 5));
-        toolbar.setBorder(BorderFactory.createEmptyBorder(5, 5, 5, 5));
-
-        JLabel filterLabel = new JLabel("Filter:");
-        filterLabel.setFont(new Font("Segoe UI", Font.PLAIN, 13));
-        toolbar.add(filterLabel);
-
+        JPanel toolbar = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 0));
+        toolbar.setOpaque(false);
+        toolbar.add(filterLabel("Status:"));
         allStatusFilter = new JComboBox<>(STATUS_OPTIONS);
         AppStyles.styleComboBox(allStatusFilter);
+        allStatusFilter.setPreferredSize(new Dimension(130, 34));
         allStatusFilter.addActionListener(e -> loadAllRequests());
         toolbar.add(allStatusFilter);
 
-        JButton refreshBtn = AppStyles.makeRoundedButton("Refresh", AppStyles.SECONDARY);
+        JButton refreshBtn = UiButtons.iconButton(Icons.get("refresh", 14, AppTheme.TEXT_SECONDARY), "Refresh");
         refreshBtn.addActionListener(e -> loadAllRequests());
         toolbar.add(refreshBtn);
-
         panel.add(toolbar, BorderLayout.NORTH);
 
-        allRequestsModel = new DefaultTableModel(ALL_REQUESTS_COLUMNS, 0) {
-            @Override
-            public boolean isCellEditable(int row, int column) {
-                return false;
-            }
-        };
+        allRequestsModel = readOnlyModel(ALL_REQUESTS_COLUMNS);
         allRequestsTable = new JTable(allRequestsModel);
-        AppStyles.styleTable(allRequestsTable);
+        ModernTable.apply(allRequestsTable);
         allRequestsTable.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
         allRequestsTable.setAutoResizeMode(JTable.AUTO_RESIZE_OFF);
-        for (int i = 0; i < ALL_REQUESTS_COLUMNS.length; i++) {
-            allRequestsTable.getColumnModel().getColumn(i).setPreferredWidth(120);
-        }
-        allRequestsTable.getColumnModel().getColumn(1).setPreferredWidth(140);
-        allRequestsTable.getColumnModel().getColumn(6).setPreferredWidth(200);
-        allRequestsTable.getColumnModel().getColumn(8).setPreferredWidth(130);
-        allRequestsTable.getColumnModel().getColumn(10).setPreferredWidth(130);
 
-        JScrollPane allRequestsScroll = new JScrollPane(allRequestsTable);
-        AppStyles.styleScrollPane(allRequestsScroll);
-        panel.add(allRequestsScroll, BorderLayout.CENTER);
+        int[] widths = {95, 150, 115, 105, 105, 65, 220, 105, 145, 130, 145};
+        for (int i = 0; i < widths.length; i++) {
+            allRequestsTable.getColumnModel().getColumn(i).setPreferredWidth(widths[i]);
+        }
+        ModernTable.setMonoColumn(allRequestsTable, 0);
+        ModernTable.setMonoColumn(allRequestsTable, 3);
+        ModernTable.setMonoColumn(allRequestsTable, 4);
+        ModernTable.setMonoColumn(allRequestsTable, 5);
+        ModernTable.setStatusColumn(allRequestsTable, 7);
+        ModernTable.setMonoColumn(allRequestsTable, 8);
+        ModernTable.setMonoColumn(allRequestsTable, 10);
+
+        CardPanel card = new CardPanel(new BorderLayout());
+        card.add(ModernTable.wrapInScrollPane(allRequestsTable), BorderLayout.CENTER);
+        panel.add(card, BorderLayout.CENTER);
         return panel;
     }
 
     private JPanel createManageBalancesPanel() {
-        JPanel panel = new JPanel(new BorderLayout(10, 10));
+        JPanel wrap = new JPanel(new BorderLayout());
+        wrap.setBackground(AppTheme.CANVAS);
+        wrap.setBorder(new EmptyBorder(16, 0, 0, 0));
 
-        JPanel formPanel = new JPanel(new GridBagLayout());
-        formPanel.setBorder(BorderFactory.createEmptyBorder(10, 10, 10, 10));
-        GridBagConstraints gbc = new GridBagConstraints();
-        gbc.insets = new Insets(5, 5, 5, 5);
-        gbc.anchor = GridBagConstraints.WEST;
+        CardPanel card = new CardPanel();
+        card.setLayout(new BoxLayout(card, BoxLayout.Y_AXIS));
+        card.withPadding(24, 24, 24, 24);
+        card.setMaximumSize(new Dimension(540, 420));
 
-        int currentYear = java.time.LocalDate.now().getYear();
+        JLabel title = new JLabel("Update Annual Leave Entitlement");
+        title.setFont(AppTheme.FONT_SECTION);
+        title.setForeground(AppTheme.TEXT_PRIMARY);
+        title.setAlignmentX(Component.LEFT_ALIGNMENT);
+        card.add(title);
+
+        JLabel sub = new JLabel("Adjust leave allowance days for an employee in a selected calendar year.");
+        sub.setFont(AppTheme.FONT_SMALL);
+        sub.setForeground(AppTheme.TEXT_SECONDARY);
+        sub.setAlignmentX(Component.LEFT_ALIGNMENT);
+        card.add(Box.createVerticalStrut(4));
+        card.add(sub);
+
+        manageBanner = new InlineBanner();
+        manageBanner.setAlignmentX(Component.LEFT_ALIGNMENT);
+        card.add(Box.createVerticalStrut(12));
+        card.add(manageBanner);
+
+        JPanel form = new JPanel(new GridBagLayout());
+        form.setOpaque(false);
+        form.setAlignmentX(Component.LEFT_ALIGNMENT);
+        GridBagConstraints g = new GridBagConstraints();
+        g.fill = GridBagConstraints.HORIZONTAL;
+        g.insets = new Insets(6, 0, 6, 12);
+
+        int currentYear = LocalDate.now().getYear();
         manageYearCombo = new JComboBox<>(new Integer[]{currentYear - 1, currentYear, currentYear + 1});
         manageYearCombo.setSelectedItem(currentYear);
         AppStyles.styleComboBox(manageYearCombo);
 
         manageEmployeeCombo = new JComboBox<>();
-        refreshEmployeeCombo();
         AppStyles.styleComboBox(manageEmployeeCombo);
 
         manageLeaveTypeCombo = new JComboBox<>(new String[]{"Annual"});
         AppStyles.styleComboBox(manageLeaveTypeCombo);
+
         manageEntitlementField = new JTextField(10);
         AppStyles.styleTextField(manageEntitlementField);
 
-        gbc.gridx = 0; gbc.gridy = 0;
-        formPanel.add(new JLabel("Year:"), gbc);
-        gbc.gridx = 1;
-        formPanel.add(manageYearCombo, gbc);
+        int r = 0;
+        g.gridx = 0; g.gridy = r; g.weightx = 0.35; form.add(fieldLabel("Year"), g);
+        g.gridx = 1; g.weightx = 0.65; form.add(manageYearCombo, g);
+        r++;
+        g.gridx = 0; g.gridy = r; g.weightx = 0.35; form.add(fieldLabel("Employee"), g);
+        g.gridx = 1; g.weightx = 0.65; form.add(manageEmployeeCombo, g);
+        r++;
+        g.gridx = 0; g.gridy = r; g.weightx = 0.35; form.add(fieldLabel("Leave Type"), g);
+        g.gridx = 1; g.weightx = 0.65; form.add(manageLeaveTypeCombo, g);
+        r++;
+        g.gridx = 0; g.gridy = r; g.weightx = 0.35; form.add(fieldLabel("Entitlement Days"), g);
+        g.gridx = 1; g.weightx = 0.65; form.add(manageEntitlementField, g);
 
-        gbc.gridx = 0; gbc.gridy = 1;
-        formPanel.add(new JLabel("Employee:"), gbc);
-        gbc.gridx = 1;
-        formPanel.add(manageEmployeeCombo, gbc);
+        card.add(Box.createVerticalStrut(8));
+        card.add(form);
+        card.add(Box.createVerticalStrut(16));
 
-        gbc.gridx = 0; gbc.gridy = 2;
-        formPanel.add(new JLabel("Leave Type:"), gbc);
-        gbc.gridx = 1;
-        formPanel.add(manageLeaveTypeCombo, gbc);
-
-        gbc.gridx = 0; gbc.gridy = 3;
-        formPanel.add(new JLabel("Entitlement Days:"), gbc);
-        gbc.gridx = 1;
-        formPanel.add(manageEntitlementField, gbc);
-
-        JPanel btnPanel = new JPanel(new FlowLayout(FlowLayout.LEFT));
-        JButton saveBtn = AppStyles.makeRoundedButton("Save", AppStyles.SUCCESS);
+        JPanel btnRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 0));
+        btnRow.setOpaque(false);
+        btnRow.setAlignmentX(Component.LEFT_ALIGNMENT);
+        JButton saveBtn = UiButtons.primary("Save Entitlement");
         saveBtn.addActionListener(e -> saveEntitlement());
-        btnPanel.add(saveBtn);
+        JButton refreshBtn = UiButtons.secondary("Refresh Employees", Icons.get("refresh", 14, AppTheme.TEXT_SECONDARY));
+        refreshBtn.addActionListener(e -> refreshEmployeeCombo());
+        btnRow.add(saveBtn);
+        btnRow.add(refreshBtn);
+        card.add(btnRow);
 
-        JButton refreshBtn = AppStyles.makeRoundedButton("Refresh", AppStyles.SECONDARY);
-        refreshBtn.addActionListener(e -> refreshManageBalances());
-        btnPanel.add(refreshBtn);
-
-        gbc.gridx = 0; gbc.gridy = 4; gbc.gridwidth = 2;
-        formPanel.add(btnPanel, gbc);
-
-        panel.add(formPanel, BorderLayout.NORTH);
-        return panel;
-    }
-
-    private void refreshEmployeeCombo() {
-        manageEmployeeCombo.removeAllItems();
-        List<Staff> staffList = new hris.store.StaffStore().getAll();
-        for (Staff s : staffList) {
-            manageEmployeeCombo.addItem(s.getNip() + " - " + s.getFullName());
-        }
+        JPanel topAlign = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
+        topAlign.setOpaque(false);
+        topAlign.add(card);
+        wrap.add(topAlign, BorderLayout.NORTH);
+        return wrap;
     }
 
     private void showNewLeaveDialog() {
         JDialog dialog = new JDialog((Frame) SwingUtilities.getWindowAncestor(this), "New Leave Request", true);
-        dialog.setSize(450, 450);
+        dialog.setSize(480, 460);
         dialog.setLocationRelativeTo(this);
-        dialog.setLayout(new BorderLayout(10, 10));
 
-        JPanel form = new JPanel(new GridBagLayout());
-        form.setBorder(BorderFactory.createEmptyBorder(10, 10, 10, 10));
-        GridBagConstraints gbc = new GridBagConstraints();
-        gbc.insets = new Insets(5, 5, 5, 5);
-        gbc.anchor = GridBagConstraints.WEST;
-        gbc.fill = GridBagConstraints.HORIZONTAL;
+        JPanel root = new JPanel(new BorderLayout(0, 12));
+        root.setBackground(AppTheme.SURFACE);
+        root.setBorder(new EmptyBorder(20, 24, 20, 24));
 
-        JComboBox<String> leaveTypeCombo = new JComboBox<>();
+        InlineBanner banner = new InlineBanner();
+        JPanel top = new JPanel();
+        top.setLayout(new BoxLayout(top, BoxLayout.Y_AXIS));
+        top.setOpaque(false);
+        JLabel hdr = new JLabel("Submit Leave Request");
+        hdr.setFont(AppTheme.FONT_PAGE_TITLE);
+        hdr.setForeground(AppTheme.TEXT_PRIMARY);
+        hdr.setAlignmentX(Component.LEFT_ALIGNMENT);
+        top.add(hdr);
+        top.add(Box.createVerticalStrut(8));
+        banner.setAlignmentX(Component.LEFT_ALIGNMENT);
+        top.add(banner);
+        root.add(top, BorderLayout.NORTH);
+
+        JComboBox<String> leaveTypeCombo = new JComboBox<>(MasterData.getLeaveTypes().toArray(new String[0]));
         AppStyles.styleComboBox(leaveTypeCombo);
-        List<String> leaveTypes = MasterData.getLeaveTypes();
-        for (String t : leaveTypes) {
-            leaveTypeCombo.addItem(t);
-        }
 
-        JXDatePicker startPicker = new JXDatePicker();
-        startPicker.setFormats(new SimpleDateFormat("yyyy-MM-dd"));
-        startPicker.setFont(new Font(AppStyles.FONT_FAMILY, Font.PLAIN, 13));
-        JXDatePicker endPicker = new JXDatePicker();
-        endPicker.setFormats(new SimpleDateFormat("yyyy-MM-dd"));
-        endPicker.setFont(new Font(AppStyles.FONT_FAMILY, Font.PLAIN, 13));
-        JTextField daysField = new JTextField(10);
+        DatePickerField startPicker = new DatePickerField();
+        DatePickerField endPicker = new DatePickerField();
+        JTextField daysField = new JTextField();
         daysField.setEditable(false);
+        daysField.setBackground(AppTheme.SURFACE_SUBTLE);
         AppStyles.styleTextField(daysField);
-        JTextArea reasonArea = new JTextArea(4, 30);
+
+        JTextArea reasonArea = new JTextArea(4, 25);
         AppStyles.styleTextArea(reasonArea);
-        reasonArea.setLineWrap(true);
-        reasonArea.setWrapStyleWord(true);
-
-        // Update days when dates change
-        java.awt.event.ActionListener dateListener = e -> {
-            if (startPicker.getDate() != null && endPicker.getDate() != null) {
-                java.time.LocalDate start = startPicker.getDate().toInstant().atZone(java.time.ZoneId.systemDefault()).toLocalDate();
-                java.time.LocalDate end = endPicker.getDate().toInstant().atZone(java.time.ZoneId.systemDefault()).toLocalDate();
-                if (!end.isBefore(start)) {
-                    long days = java.time.temporal.ChronoUnit.DAYS.between(start, end) + 1;
-                    daysField.setText(String.valueOf(days));
-                } else {
-                    daysField.setText("");
-                }
-            }
-        };
-        startPicker.addActionListener(dateListener);
-        endPicker.addActionListener(dateListener);
-
-        gbc.gridx = 0; gbc.gridy = 0;
-        form.add(new JLabel("Leave Type:*"), gbc);
-        gbc.gridx = 1; gbc.weightx = 1.0;
-        form.add(leaveTypeCombo, gbc);
-
-        gbc.gridx = 0; gbc.gridy = 1; gbc.weightx = 0;
-        form.add(new JLabel("Start Date:*"), gbc);
-        gbc.gridx = 1; gbc.weightx = 1.0;
-        form.add(startPicker, gbc);
-
-        gbc.gridx = 0; gbc.gridy = 2; gbc.weightx = 0;
-        form.add(new JLabel("End Date:*"), gbc);
-        gbc.gridx = 1; gbc.weightx = 1.0;
-        form.add(endPicker, gbc);
-
-        gbc.gridx = 0; gbc.gridy = 3; gbc.weightx = 0;
-        form.add(new JLabel("Total Days:"), gbc);
-        gbc.gridx = 1; gbc.weightx = 1.0;
-        form.add(daysField, gbc);
-
-        gbc.gridx = 0; gbc.gridy = 4; gbc.weightx = 0;
-        form.add(new JLabel("Reason:*"), gbc);
-        gbc.gridx = 1; gbc.weightx = 1.0; gbc.fill = GridBagConstraints.BOTH;
         JScrollPane reasonScroll = new JScrollPane(reasonArea);
         AppStyles.styleScrollPane(reasonScroll);
-        form.add(reasonScroll, gbc);
 
-        dialog.add(form, BorderLayout.CENTER);
+        Runnable calcDays = () -> {
+            LocalDate s = startPicker.getLocalDate();
+            LocalDate en = endPicker.getLocalDate();
+            if (s != null && en != null && !en.isBefore(s)) {
+                long days = ChronoUnit.DAYS.between(s, en) + 1;
+                daysField.setText(days + (days == 1 ? " day" : " days"));
+            } else {
+                daysField.setText("");
+            }
+        };
+        startPicker.addActionListener(e -> calcDays.run());
+        endPicker.addActionListener(e -> calcDays.run());
 
-        JPanel btnPanel = new JPanel(new FlowLayout(FlowLayout.RIGHT));
-        JButton submitBtn = AppStyles.makeRoundedButton("Submit", AppStyles.PRIMARY);
+        JPanel form = new JPanel(new GridBagLayout());
+        form.setBackground(AppTheme.SURFACE);
+        GridBagConstraints g = new GridBagConstraints();
+        g.fill = GridBagConstraints.HORIZONTAL;
+        g.insets = new Insets(4, 4, 4, 4);
+        g.weightx = 0.5;
+        int r = 0;
+
+        g.gridx = 0; g.gridy = r; form.add(fieldLabel("Leave Type *"), g);
+        g.gridx = 1; form.add(fieldLabel("Total Duration"), g);
+        r++;
+        g.gridx = 0; g.gridy = r; form.add(leaveTypeCombo, g);
+        g.gridx = 1; form.add(daysField, g);
+        r++;
+        g.gridx = 0; g.gridy = r; form.add(fieldLabel("Start Date *"), g);
+        g.gridx = 1; form.add(fieldLabel("End Date *"), g);
+        r++;
+        g.gridx = 0; g.gridy = r; form.add(startPicker, g);
+        g.gridx = 1; form.add(endPicker, g);
+        r++;
+        g.gridx = 0; g.gridy = r++; g.gridwidth = 2; form.add(fieldLabel("Reason *"), g);
+        g.gridy = r; g.fill = GridBagConstraints.BOTH; g.weighty = 1.0; form.add(reasonScroll, g);
+
+        root.add(form, BorderLayout.CENTER);
+
+        JPanel footer = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
+        footer.setOpaque(false);
+        JButton cancelBtn = UiButtons.secondary("Cancel");
+        cancelBtn.addActionListener(e -> dialog.dispose());
+        JButton submitBtn = UiButtons.primary("Submit Request");
         submitBtn.addActionListener(e -> {
             String leaveType = (String) leaveTypeCombo.getSelectedItem();
-            if (leaveType == null || leaveType.trim().isEmpty()) {
-                JOptionPane.showMessageDialog(dialog, "Leave type is required.", "Validation", JOptionPane.WARNING_MESSAGE);
-                return;
-            }
-            if (startPicker.getDate() == null) {
-                JOptionPane.showMessageDialog(dialog, "Start date is required.", "Validation", JOptionPane.WARNING_MESSAGE);
-                return;
-            }
-            if (endPicker.getDate() == null) {
-                JOptionPane.showMessageDialog(dialog, "End date is required.", "Validation", JOptionPane.WARNING_MESSAGE);
-                return;
-            }
-            java.time.LocalDate start = startPicker.getDate().toInstant().atZone(java.time.ZoneId.systemDefault()).toLocalDate();
-            java.time.LocalDate end = endPicker.getDate().toInstant().atZone(java.time.ZoneId.systemDefault()).toLocalDate();
-            if (end.isBefore(start)) {
-                JOptionPane.showMessageDialog(dialog, "End date must be same as or after start date.", "Validation", JOptionPane.WARNING_MESSAGE);
-                return;
-            }
+            LocalDate start = startPicker.getLocalDate();
+            LocalDate end = endPicker.getLocalDate();
             String reason = reasonArea.getText().trim();
-            if (reason.isEmpty()) {
-                JOptionPane.showMessageDialog(dialog, "Reason is required.", "Validation", JOptionPane.WARNING_MESSAGE);
-                return;
-            }
+
+            if (leaveType == null || leaveType.trim().isEmpty()) { banner.showError("Leave type is required."); return; }
+            if (start == null) { banner.showError("Valid start date (yyyy-MM-dd) is required."); return; }
+            if (end == null) { banner.showError("Valid end date (yyyy-MM-dd) is required."); return; }
+            if (end.isBefore(start)) { banner.showError("End date must be on or after start date."); return; }
+            if (reason.isEmpty()) { banner.showError("Reason is required."); return; }
 
             LeaveRequest req = new LeaveRequest();
             req.setNip(currentUser.getNip());
             req.setLeaveType(leaveType);
-            req.setStartDate(start.format(java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd")));
-            req.setEndDate(end.format(java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd")));
+            req.setStartDate(start.format(DatePickerField.FORMATTER));
+            req.setEndDate(end.format(DatePickerField.FORMATTER));
             req.setReason(reason);
 
             try {
                 leaveStore.submit(req);
-                JOptionPane.showMessageDialog(dialog, "Leave request submitted successfully.", "Success", JOptionPane.INFORMATION_MESSAGE);
                 dialog.dispose();
                 loadMyRequests();
+                ToastNotification.success(this, "Leave request submitted.");
             } catch (IllegalArgumentException ex) {
-                JOptionPane.showMessageDialog(dialog, ex.getMessage(), "Validation", JOptionPane.WARNING_MESSAGE);
+                banner.showError(ex.getMessage());
             } catch (Exception ex) {
-                JOptionPane.showMessageDialog(dialog, "Error: " + ex.getMessage(), "Error", JOptionPane.ERROR_MESSAGE);
+                banner.showError("Error: " + ex.getMessage());
             }
         });
-        btnPanel.add(submitBtn);
+        footer.add(cancelBtn);
+        footer.add(submitBtn);
+        root.add(footer, BorderLayout.SOUTH);
 
-        JButton cancelBtn = AppStyles.makeRoundedButton("Cancel", AppStyles.SECONDARY);
-        cancelBtn.addActionListener(e -> dialog.dispose());
-        btnPanel.add(cancelBtn);
-
-        dialog.add(btnPanel, BorderLayout.SOUTH);
+        dialog.setContentPane(root);
+        dialog.getRootPane().setDefaultButton(submitBtn);
         dialog.setVisible(true);
+    }
+
+    private void refreshEmployeeCombo() {
+        if (manageEmployeeCombo == null) return;
+        manageEmployeeCombo.removeAllItems();
+        try {
+            for (Staff s : new StaffStore().getAll()) {
+                manageEmployeeCombo.addItem(s.getNip() + " - " + s.getFullName());
+            }
+        } catch (Exception ignored) {}
     }
 
     private void loadMyRequests() {
         myRequestsModel.setRowCount(0);
-        String statusFilter = (String) myStatusFilter.getSelectedItem();
-        if ("All".equals(statusFilter)) {
-            statusFilter = null;
-        }
-        List<LeaveRequest> list = leaveStore.getByNip(currentUser.getNip(), statusFilter);
-        for (LeaveRequest r : list) {
+        String status = (String) myStatusFilter.getSelectedItem();
+        if ("All".equals(status)) status = null;
+        for (LeaveRequest r : leaveStore.getByNip(currentUser.getNip(), status)) {
             myRequestsModel.addRow(new Object[]{
-                r.getLeaveType(),
-                r.getStartDate(),
-                r.getEndDate(),
-                (int) r.getTotalDays(),
-                r.getReason(),
-                r.getStatus(),
-                r.getRequestedAt(),
-                r.getReviewedByName() != null ? r.getReviewedByName() : r.getReviewedBy(),
-                r.getReviewedAt()
+                    r.getLeaveType(), r.getStartDate(), r.getEndDate(), (int) r.getTotalDays(),
+                    r.getReason(), r.getStatus(), r.getRequestedAt(),
+                    r.getReviewedByName() != null ? r.getReviewedByName() : nonEmpty(r.getReviewedBy()),
+                    nonEmpty(r.getReviewedAt())
             });
         }
     }
@@ -475,93 +465,70 @@ public class LeavePanel extends javax.swing.JPanel {
         balanceModel.setRowCount(0);
         Integer year = (Integer) balanceYearCombo.getSelectedItem();
         if (year == null) return;
-        List<LeaveBalance> list = leaveStore.getBalancesForNip(currentUser.getNip(), year);
-        for (LeaveBalance b : list) {
+        for (LeaveBalance b : leaveStore.getBalancesForNip(currentUser.getNip(), year)) {
             balanceModel.addRow(new Object[]{
-                b.getLeaveType(),
-                b.getEntitlementDays(),
-                b.getUsedDays(),
-                b.getPendingDays(),
-                b.getRemainingDays()
+                    b.getLeaveType(), b.getEntitlementDays(), b.getUsedDays(),
+                    b.getPendingDays(), b.getRemainingDays()
             });
         }
     }
 
     private void loadAllRequests() {
         allRequestsModel.setRowCount(0);
-        String statusFilter = (String) allStatusFilter.getSelectedItem();
-        if ("All".equals(statusFilter)) {
-            statusFilter = null;
-        }
-        List<LeaveRequest> list = leaveStore.getAll(statusFilter);
-        for (LeaveRequest r : list) {
+        String status = (String) allStatusFilter.getSelectedItem();
+        if ("All".equals(status)) status = null;
+        for (LeaveRequest r : leaveStore.getAll(status)) {
             allRequestsModel.addRow(new Object[]{
-                r.getNip(),
-                r.getFullName(),
-                r.getLeaveType(),
-                r.getStartDate(),
-                r.getEndDate(),
-                (int) r.getTotalDays(),
-                r.getReason(),
-                r.getStatus(),
-                r.getRequestedAt(),
-                r.getReviewedByName() != null ? r.getReviewedByName() : r.getReviewedBy(),
-                r.getReviewedAt()
+                    r.getNip(), r.getFullName(), r.getLeaveType(), r.getStartDate(), r.getEndDate(),
+                    (int) r.getTotalDays(), r.getReason(), r.getStatus(), r.getRequestedAt(),
+                    r.getReviewedByName() != null ? r.getReviewedByName() : nonEmpty(r.getReviewedBy()),
+                    nonEmpty(r.getReviewedAt())
             });
         }
     }
 
-    private void refreshManageBalances() {
-        refreshEmployeeCombo();
-    }
-
     private void saveEntitlement() {
+        manageBanner.clear();
         String selected = (String) manageEmployeeCombo.getSelectedItem();
-        if (selected == null) {
-            JOptionPane.showMessageDialog(this, "Please select an employee.", "Validation", JOptionPane.WARNING_MESSAGE);
-            return;
-        }
+        if (selected == null) { manageBanner.showError("Please select an employee."); return; }
         String nip = selected.split(" - ")[0];
         Integer year = (Integer) manageYearCombo.getSelectedItem();
         String leaveType = (String) manageLeaveTypeCombo.getSelectedItem();
         String entitlementStr = manageEntitlementField.getText().trim();
-        if (entitlementStr.isEmpty()) {
-            JOptionPane.showMessageDialog(this, "Entitlement days is required.", "Validation", JOptionPane.WARNING_MESSAGE);
-            return;
-        }
+        if (entitlementStr.isEmpty()) { manageBanner.showError("Entitlement days is required."); return; }
         try {
             double entitlement = Double.parseDouble(entitlementStr);
             leaveStore.setEntitlement(nip, leaveType, year, entitlement);
-            JOptionPane.showMessageDialog(this, "Entitlement updated successfully.", "Success", JOptionPane.INFORMATION_MESSAGE);
             manageEntitlementField.setText("");
-        } catch (NumberFormatException e) {
-            JOptionPane.showMessageDialog(this, "Invalid number format.", "Validation", JOptionPane.WARNING_MESSAGE);
-        } catch (Exception e) {
-            JOptionPane.showMessageDialog(this, "Error: " + e.getMessage(), "Error", JOptionPane.ERROR_MESSAGE);
+            ToastNotification.success(this, "Leave entitlement updated for " + nip + ".");
+        } catch (NumberFormatException ex) {
+            manageBanner.showError("Enter a valid numeric value for entitlement days.");
+        } catch (Exception ex) {
+            manageBanner.showError("Error: " + ex.getMessage());
         }
     }
 
-    /**
-     * This method is called from within the constructor to initialize the form.
-     * WARNING: Do NOT modify this code. The content of this method is always
-     * regenerated by the Form Editor.
-     */
-    @SuppressWarnings("unchecked")
-    // <editor-fold defaultstate="collapsed" desc="Generated Code">//GEN-BEGIN:initComponents
-    private void initComponents() {
+    private static DefaultTableModel readOnlyModel(String[] cols) {
+        return new DefaultTableModel(cols, 0) {
+            @Override public boolean isCellEditable(int row, int col) { return false; }
+        };
+    }
 
-        javax.swing.GroupLayout layout = new javax.swing.GroupLayout(this);
-        this.setLayout(layout);
-        layout.setHorizontalGroup(
-            layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
-            .addGap(0, 900, Short.MAX_VALUE)
-        );
-        layout.setVerticalGroup(
-            layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
-            .addGap(0, 700, Short.MAX_VALUE)
-        );
-    }// </editor-fold>//GEN-END:initComponents
+    private static JLabel filterLabel(String text) {
+        JLabel l = new JLabel(text);
+        l.setFont(AppTheme.FONT_SMALL_BOLD);
+        l.setForeground(AppTheme.TEXT_SECONDARY);
+        return l;
+    }
 
-    // Variables declaration - do not modify//GEN-BEGIN:variables
-    // End of variables declaration//GEN-END:variables
+    private static JLabel fieldLabel(String text) {
+        JLabel l = new JLabel(text);
+        l.setFont(AppTheme.FONT_SMALL_BOLD);
+        l.setForeground(AppTheme.TEXT_PRIMARY);
+        return l;
+    }
+
+    private static String nonEmpty(String s) {
+        return (s == null || s.trim().isEmpty()) ? "\u2014" : s;
+    }
 }

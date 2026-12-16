@@ -1,22 +1,26 @@
 package hris.ui;
 
-import hris.model.Staff;
+import com.formdev.flatlaf.FlatClientProperties;
 import hris.model.OvertimeRequest;
+import hris.model.Staff;
 import hris.store.OvertimeStore;
-
-import org.jdesktop.swingx.JXDatePicker;
-
-import javax.swing.*;
-import javax.swing.table.DefaultTableModel;
+import hris.ui.components.*;
 import java.awt.*;
-import java.text.SimpleDateFormat;
+import java.awt.event.KeyAdapter;
+import java.awt.event.KeyEvent;
+import java.time.Duration;
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
-import java.util.List;
+import javax.swing.*;
+import javax.swing.border.EmptyBorder;
+import javax.swing.table.DefaultTableModel;
 
-public class OvertimePanel extends javax.swing.JPanel {
+/**
+ * Swiss Daylight Overtime module with FlatLaf-native DatePickerField and live duration readout.
+ */
+public class OvertimePanel extends JPanel {
 
     private final OvertimeStore overtimeStore;
     private final Staff currentUser;
@@ -34,284 +38,281 @@ public class OvertimePanel extends javax.swing.JPanel {
 
     private static final String[] STATUS_OPTIONS = {"All", "Pending", "Approved", "Rejected", "Cancelled"};
     private static final String[] MY_COLUMNS = {
-        "Date", "Start Time", "End Time", "Hours", "Reason",
-        "Status", "Requested At", "Reviewed By", "Reviewed At"
+            "Date", "Start Time", "End Time", "Hours", "Reason",
+            "Status", "Requested At", "Reviewed By", "Reviewed At"
     };
     private static final String[] ALL_COLUMNS = {
-        "NIP", "Employee Name", "Date", "Start Time", "End Time",
-        "Hours", "Reason", "Status", "Requested At", "Reviewed By", "Reviewed At"
+            "NIP", "Employee Name", "Date", "Start Time", "End Time",
+            "Hours", "Reason", "Status", "Requested At", "Reviewed By", "Reviewed At"
     };
 
     public OvertimePanel(OvertimeStore overtimeStore, Staff currentUser) {
         this.overtimeStore = overtimeStore;
         this.currentUser = currentUser;
         this.isAdmin = "Admin".equals(currentUser.getRole());
-        initComponents();
-        postInit();
+        buildUi();
+        refreshCurrentTab();
     }
 
-    private void postInit() {
-        setLayout(new BorderLayout(10, 10));
-        setBorder(BorderFactory.createEmptyBorder(10, 10, 10, 10));
+    private void buildUi() {
+        setLayout(new BorderLayout());
+        setBackground(AppTheme.CANVAS);
+        setBorder(new EmptyBorder(16, 24, 24, 24));
 
         tabbedPane = new JTabbedPane();
-        tabbedPane.setFont(new Font("Segoe UI", Font.PLAIN, 13));
+        AppStyles.styleTabbedPane(tabbedPane);
+        tabbedPane.setBackground(AppTheme.CANVAS);
 
         tabbedPane.addTab("My Requests", createMyRequestsPanel());
-
         if (isAdmin) {
             tabbedPane.addTab("All Requests", createAllRequestsPanel());
         }
-
         tabbedPane.addChangeListener(e -> refreshCurrentTab());
         add(tabbedPane, BorderLayout.CENTER);
-
-        refreshCurrentTab();
     }
 
     private void refreshCurrentTab() {
         int idx = tabbedPane.getSelectedIndex();
+        if (idx < 0) return;
         String title = tabbedPane.getTitleAt(idx);
-        if ("My Requests".equals(title)) {
-            loadMyRequests();
-        } else if ("All Requests".equals(title)) {
-            loadAllRequests();
-        }
+        try {
+            if ("My Requests".equals(title)) loadMyRequests();
+            else if ("All Requests".equals(title)) loadAllRequests();
+        } catch (Exception ignored) {}
     }
 
     private JPanel createMyRequestsPanel() {
-        JPanel panel = new JPanel(new BorderLayout(10, 10));
+        JPanel panel = new JPanel(new BorderLayout(0, 14));
+        panel.setBackground(AppTheme.CANVAS);
+        panel.setBorder(new EmptyBorder(16, 0, 0, 0));
 
-        JPanel toolbar = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 5));
-        toolbar.setBorder(BorderFactory.createEmptyBorder(5, 5, 5, 5));
+        JPanel toolbar = new JPanel(new BorderLayout(12, 0));
+        toolbar.setOpaque(false);
 
-        JButton newBtn = AppStyles.makeRoundedButton("New Overtime Request", AppStyles.PRIMARY);
-        newBtn.addActionListener(e -> showNewOvertimeDialog());
-        toolbar.add(newBtn);
-
-        JLabel filterLabel = new JLabel("Filter:");
-        filterLabel.setFont(new Font("Segoe UI", Font.PLAIN, 13));
-        toolbar.add(filterLabel);
+        JPanel left = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 0));
+        left.setOpaque(false);
+        JLabel fl = new JLabel("Status:");
+        fl.setFont(AppTheme.FONT_SMALL_BOLD);
+        fl.setForeground(AppTheme.TEXT_SECONDARY);
+        left.add(fl);
 
         myStatusFilter = new JComboBox<>(STATUS_OPTIONS);
         AppStyles.styleComboBox(myStatusFilter);
+        myStatusFilter.setPreferredSize(new Dimension(130, 34));
         myStatusFilter.addActionListener(e -> loadMyRequests());
-        toolbar.add(myStatusFilter);
+        left.add(myStatusFilter);
 
-        JButton refreshBtn = AppStyles.makeRoundedButton("Refresh", AppStyles.SECONDARY);
+        JButton refreshBtn = UiButtons.iconButton(Icons.get("refresh", 14, AppTheme.TEXT_SECONDARY), "Refresh");
         refreshBtn.addActionListener(e -> loadMyRequests());
-        toolbar.add(refreshBtn);
+        left.add(refreshBtn);
+        toolbar.add(left, BorderLayout.WEST);
+
+        JButton newBtn = UiButtons.primary("New Overtime Request", Icons.get("plus", 15, Color.WHITE));
+        newBtn.addActionListener(e -> showNewOvertimeDialog());
+        toolbar.add(newBtn, BorderLayout.EAST);
 
         panel.add(toolbar, BorderLayout.NORTH);
 
-        myRequestsModel = new DefaultTableModel(MY_COLUMNS, 0) {
-            @Override
-            public boolean isCellEditable(int row, int column) {
-                return false;
-            }
-        };
+        myRequestsModel = readOnlyModel(MY_COLUMNS);
         myRequestsTable = new JTable(myRequestsModel);
-        AppStyles.styleTable(myRequestsTable);
+        ModernTable.apply(myRequestsTable);
         myRequestsTable.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
         myRequestsTable.setAutoResizeMode(JTable.AUTO_RESIZE_OFF);
-        for (int i = 0; i < MY_COLUMNS.length; i++) {
-            myRequestsTable.getColumnModel().getColumn(i).setPreferredWidth(120);
-        }
-        myRequestsTable.getColumnModel().getColumn(4).setPreferredWidth(200);
-        myRequestsTable.getColumnModel().getColumn(6).setPreferredWidth(130);
-        myRequestsTable.getColumnModel().getColumn(8).setPreferredWidth(130);
 
-        JScrollPane scroll = new JScrollPane(myRequestsTable);
-        AppStyles.styleScrollPane(scroll);
-        panel.add(scroll, BorderLayout.CENTER);
+        int[] widths = {105, 95, 95, 75, 230, 105, 145, 130, 145};
+        for (int i = 0; i < widths.length; i++) {
+            myRequestsTable.getColumnModel().getColumn(i).setPreferredWidth(widths[i]);
+        }
+        ModernTable.setMonoColumn(myRequestsTable, 0);
+        ModernTable.setMonoColumn(myRequestsTable, 1);
+        ModernTable.setMonoColumn(myRequestsTable, 2);
+        ModernTable.setMonoColumn(myRequestsTable, 3);
+        ModernTable.setStatusColumn(myRequestsTable, 5);
+        ModernTable.setMonoColumn(myRequestsTable, 6);
+        ModernTable.setMonoColumn(myRequestsTable, 8);
+
+        CardPanel card = new CardPanel(new BorderLayout());
+        card.add(ModernTable.wrapInScrollPane(myRequestsTable), BorderLayout.CENTER);
+        panel.add(card, BorderLayout.CENTER);
         return panel;
     }
 
     private JPanel createAllRequestsPanel() {
-        JPanel panel = new JPanel(new BorderLayout(10, 10));
+        JPanel panel = new JPanel(new BorderLayout(0, 14));
+        panel.setBackground(AppTheme.CANVAS);
+        panel.setBorder(new EmptyBorder(16, 0, 0, 0));
 
-        JPanel toolbar = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 5));
-        toolbar.setBorder(BorderFactory.createEmptyBorder(5, 5, 5, 5));
-
-        JLabel filterLabel = new JLabel("Filter:");
-        filterLabel.setFont(new Font("Segoe UI", Font.PLAIN, 13));
-        toolbar.add(filterLabel);
+        JPanel toolbar = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 0));
+        toolbar.setOpaque(false);
+        JLabel fl = new JLabel("Status:");
+        fl.setFont(AppTheme.FONT_SMALL_BOLD);
+        fl.setForeground(AppTheme.TEXT_SECONDARY);
+        toolbar.add(fl);
 
         allStatusFilter = new JComboBox<>(STATUS_OPTIONS);
         AppStyles.styleComboBox(allStatusFilter);
+        allStatusFilter.setPreferredSize(new Dimension(130, 34));
         allStatusFilter.addActionListener(e -> loadAllRequests());
         toolbar.add(allStatusFilter);
 
-        JButton refreshBtn = AppStyles.makeRoundedButton("Refresh", AppStyles.SECONDARY);
+        JButton refreshBtn = UiButtons.iconButton(Icons.get("refresh", 14, AppTheme.TEXT_SECONDARY), "Refresh");
         refreshBtn.addActionListener(e -> loadAllRequests());
         toolbar.add(refreshBtn);
-
         panel.add(toolbar, BorderLayout.NORTH);
 
-        allRequestsModel = new DefaultTableModel(ALL_COLUMNS, 0) {
-            @Override
-            public boolean isCellEditable(int row, int column) {
-                return false;
-            }
-        };
+        allRequestsModel = readOnlyModel(ALL_COLUMNS);
         allRequestsTable = new JTable(allRequestsModel);
-        AppStyles.styleTable(allRequestsTable);
+        ModernTable.apply(allRequestsTable);
         allRequestsTable.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
         allRequestsTable.setAutoResizeMode(JTable.AUTO_RESIZE_OFF);
-        for (int i = 0; i < ALL_COLUMNS.length; i++) {
-            allRequestsTable.getColumnModel().getColumn(i).setPreferredWidth(120);
-        }
-        allRequestsTable.getColumnModel().getColumn(1).setPreferredWidth(140);
-        allRequestsTable.getColumnModel().getColumn(6).setPreferredWidth(200);
-        allRequestsTable.getColumnModel().getColumn(8).setPreferredWidth(130);
-        allRequestsTable.getColumnModel().getColumn(10).setPreferredWidth(130);
 
-        JScrollPane scroll = new JScrollPane(allRequestsTable);
-        AppStyles.styleScrollPane(scroll);
-        panel.add(scroll, BorderLayout.CENTER);
+        int[] widths = {95, 150, 105, 95, 95, 75, 220, 105, 145, 130, 145};
+        for (int i = 0; i < widths.length; i++) {
+            allRequestsTable.getColumnModel().getColumn(i).setPreferredWidth(widths[i]);
+        }
+        ModernTable.setMonoColumn(allRequestsTable, 0);
+        ModernTable.setMonoColumn(allRequestsTable, 2);
+        ModernTable.setMonoColumn(allRequestsTable, 3);
+        ModernTable.setMonoColumn(allRequestsTable, 4);
+        ModernTable.setMonoColumn(allRequestsTable, 5);
+        ModernTable.setStatusColumn(allRequestsTable, 7);
+        ModernTable.setMonoColumn(allRequestsTable, 8);
+        ModernTable.setMonoColumn(allRequestsTable, 10);
+
+        CardPanel card = new CardPanel(new BorderLayout());
+        card.add(ModernTable.wrapInScrollPane(allRequestsTable), BorderLayout.CENTER);
+        panel.add(card, BorderLayout.CENTER);
         return panel;
     }
 
     private void showNewOvertimeDialog() {
         JDialog dialog = new JDialog((Frame) SwingUtilities.getWindowAncestor(this), "New Overtime Request", true);
-        dialog.setSize(450, 400);
+        dialog.setSize(480, 440);
         dialog.setLocationRelativeTo(this);
-        dialog.setLayout(new BorderLayout(10, 10));
 
-        JPanel form = new JPanel(new GridBagLayout());
-        form.setBorder(BorderFactory.createEmptyBorder(10, 10, 10, 10));
-        GridBagConstraints gbc = new GridBagConstraints();
-        gbc.insets = new Insets(5, 5, 5, 5);
-        gbc.anchor = GridBagConstraints.WEST;
-        gbc.fill = GridBagConstraints.HORIZONTAL;
+        JPanel root = new JPanel(new BorderLayout(0, 12));
+        root.setBackground(AppTheme.SURFACE);
+        root.setBorder(new EmptyBorder(20, 24, 20, 24));
 
-        JXDatePicker datePicker = new JXDatePicker();
-        datePicker.setFormats(new SimpleDateFormat("yyyy-MM-dd"));
-        datePicker.setFont(new Font(AppStyles.FONT_FAMILY, Font.PLAIN, 13));
+        InlineBanner banner = new InlineBanner();
+        JPanel top = new JPanel();
+        top.setLayout(new BoxLayout(top, BoxLayout.Y_AXIS));
+        top.setOpaque(false);
+        JLabel hdr = new JLabel("Submit Overtime Request");
+        hdr.setFont(AppTheme.FONT_PAGE_TITLE);
+        hdr.setForeground(AppTheme.TEXT_PRIMARY);
+        hdr.setAlignmentX(Component.LEFT_ALIGNMENT);
+        top.add(hdr);
+        top.add(Box.createVerticalStrut(8));
+        banner.setAlignmentX(Component.LEFT_ALIGNMENT);
+        top.add(banner);
+        root.add(top, BorderLayout.NORTH);
 
-        JTextField startField = new JTextField(10);
+        DatePickerField datePicker = new DatePickerField();
+        datePicker.setLocalDate(LocalDate.now());
+
+        JTextField startField = new JTextField();
         AppStyles.styleTextField(startField);
-        JTextField endField = new JTextField(10);
+        startField.putClientProperty(FlatClientProperties.PLACEHOLDER_TEXT, "17:00");
+
+        JTextField endField = new JTextField();
         AppStyles.styleTextField(endField);
-        JTextField durationField = new JTextField(10);
+        endField.putClientProperty(FlatClientProperties.PLACEHOLDER_TEXT, "19:30");
+
+        JTextField durationField = new JTextField();
         durationField.setEditable(false);
+        durationField.setBackground(AppTheme.SURFACE_SUBTLE);
         AppStyles.styleTextField(durationField);
 
-        JTextArea reasonArea = new JTextArea(4, 30);
+        JTextArea reasonArea = new JTextArea(4, 25);
         AppStyles.styleTextArea(reasonArea);
-        reasonArea.setLineWrap(true);
-        reasonArea.setWrapStyleWord(true);
+        JScrollPane reasonScroll = new JScrollPane(reasonArea);
+        AppStyles.styleScrollPane(reasonScroll);
 
-        java.awt.event.KeyAdapter timeListener = new java.awt.event.KeyAdapter() {
+        KeyAdapter timeListener = new KeyAdapter() {
             @Override
-            public void keyReleased(java.awt.event.KeyEvent e) {
+            public void keyReleased(KeyEvent e) {
                 recalculateDuration(startField.getText().trim(), endField.getText().trim(), durationField);
             }
         };
         startField.addKeyListener(timeListener);
         endField.addKeyListener(timeListener);
 
-        gbc.gridx = 0; gbc.gridy = 0;
-        form.add(new JLabel("Date:*"), gbc);
-        gbc.gridx = 1; gbc.weightx = 1.0;
-        form.add(datePicker, gbc);
+        JPanel form = new JPanel(new GridBagLayout());
+        form.setBackground(AppTheme.SURFACE);
+        GridBagConstraints g = new GridBagConstraints();
+        g.fill = GridBagConstraints.HORIZONTAL;
+        g.insets = new Insets(4, 4, 4, 4);
+        g.weightx = 0.5;
+        int r = 0;
 
-        gbc.gridx = 0; gbc.gridy = 1; gbc.weightx = 0;
-        form.add(new JLabel("Start Time:* (HH:mm)"), gbc);
-        gbc.gridx = 1; gbc.weightx = 1.0;
-        form.add(startField, gbc);
+        g.gridx = 0; g.gridy = r; form.add(lbl("Date *"), g);
+        g.gridx = 1; form.add(lbl("Duration (Hours)"), g);
+        r++;
+        g.gridx = 0; g.gridy = r; form.add(datePicker, g);
+        g.gridx = 1; form.add(durationField, g);
+        r++;
+        g.gridx = 0; g.gridy = r; form.add(lbl("Start Time * (HH:mm)"), g);
+        g.gridx = 1; form.add(lbl("End Time * (HH:mm)"), g);
+        r++;
+        g.gridx = 0; g.gridy = r; form.add(startField, g);
+        g.gridx = 1; form.add(endField, g);
+        r++;
+        g.gridx = 0; g.gridy = r++; g.gridwidth = 2; form.add(lbl("Reason *"), g);
+        g.gridy = r; g.fill = GridBagConstraints.BOTH; g.weighty = 1.0; form.add(reasonScroll, g);
 
-        gbc.gridx = 0; gbc.gridy = 2; gbc.weightx = 0;
-        form.add(new JLabel("End Time:* (HH:mm)"), gbc);
-        gbc.gridx = 1; gbc.weightx = 1.0;
-        form.add(endField, gbc);
+        root.add(form, BorderLayout.CENTER);
 
-        gbc.gridx = 0; gbc.gridy = 3; gbc.weightx = 0;
-        form.add(new JLabel("Duration Hours:"), gbc);
-        gbc.gridx = 1; gbc.weightx = 1.0;
-        form.add(durationField, gbc);
-
-        gbc.gridx = 0; gbc.gridy = 4; gbc.weightx = 0;
-        form.add(new JLabel("Reason:*"), gbc);
-        gbc.gridx = 1; gbc.weightx = 1.0; gbc.fill = GridBagConstraints.BOTH;
-        JScrollPane reasonScroll = new JScrollPane(reasonArea);
-        AppStyles.styleScrollPane(reasonScroll);
-        form.add(reasonScroll, gbc);
-
-        dialog.add(form, BorderLayout.CENTER);
-
-        JPanel btnPanel = new JPanel(new FlowLayout(FlowLayout.RIGHT));
-        JButton submitBtn = AppStyles.makeRoundedButton("Submit", AppStyles.PRIMARY);
+        JPanel footer = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
+        footer.setOpaque(false);
+        JButton cancelBtn = UiButtons.secondary("Cancel");
+        cancelBtn.addActionListener(e -> dialog.dispose());
+        JButton submitBtn = UiButtons.primary("Submit Request");
         submitBtn.addActionListener(e -> {
-            if (datePicker.getDate() == null) {
-                JOptionPane.showMessageDialog(dialog, "Date is required.", "Validation", JOptionPane.WARNING_MESSAGE);
-                return;
-            }
+            LocalDate date = datePicker.getLocalDate();
+            if (date == null) { banner.showError("Valid date (yyyy-MM-dd) is required."); return; }
             String startTime = startField.getText().trim();
-            if (startTime.isEmpty()) {
-                JOptionPane.showMessageDialog(dialog, "Start time is required.", "Validation", JOptionPane.WARNING_MESSAGE);
-                return;
-            }
-            if (!startTime.matches("^\\d{2}:\\d{2}$")) {
-                JOptionPane.showMessageDialog(dialog, "Start time must be in HH:mm format.", "Validation", JOptionPane.WARNING_MESSAGE);
-                return;
-            }
+            if (!startTime.matches("^\\d{2}:\\d{2}$")) { banner.showError("Start time must be in HH:mm format."); return; }
             String endTime = endField.getText().trim();
-            if (endTime.isEmpty()) {
-                JOptionPane.showMessageDialog(dialog, "End time is required.", "Validation", JOptionPane.WARNING_MESSAGE);
-                return;
-            }
-            if (!endTime.matches("^\\d{2}:\\d{2}$")) {
-                JOptionPane.showMessageDialog(dialog, "End time must be in HH:mm format.", "Validation", JOptionPane.WARNING_MESSAGE);
-                return;
-            }
+            if (!endTime.matches("^\\d{2}:\\d{2}$")) { banner.showError("End time must be in HH:mm format."); return; }
             String reason = reasonArea.getText().trim();
-            if (reason.isEmpty()) {
-                JOptionPane.showMessageDialog(dialog, "Reason is required.", "Validation", JOptionPane.WARNING_MESSAGE);
-                return;
-            }
-
-            LocalDate date = datePicker.getDate().toInstant().atZone(java.time.ZoneId.systemDefault()).toLocalDate();
+            if (reason.isEmpty()) { banner.showError("Reason is required."); return; }
 
             OvertimeRequest req = new OvertimeRequest();
             req.setNip(currentUser.getNip());
-            req.setOvertimeDate(date.format(DateTimeFormatter.ofPattern("yyyy-MM-dd")));
+            req.setOvertimeDate(date.format(DatePickerField.FORMATTER));
             req.setStartTime(startTime);
             req.setEndTime(endTime);
             req.setReason(reason);
 
             try {
                 overtimeStore.submit(req);
-                JOptionPane.showMessageDialog(dialog, "Overtime request submitted successfully.", "Success", JOptionPane.INFORMATION_MESSAGE);
                 dialog.dispose();
                 loadMyRequests();
+                ToastNotification.success(this, "Overtime request submitted.");
             } catch (IllegalArgumentException ex) {
-                JOptionPane.showMessageDialog(dialog, ex.getMessage(), "Validation", JOptionPane.WARNING_MESSAGE);
+                banner.showError(ex.getMessage());
             } catch (Exception ex) {
-                JOptionPane.showMessageDialog(dialog, "Error: " + ex.getMessage(), "Error", JOptionPane.ERROR_MESSAGE);
+                banner.showError("Error: " + ex.getMessage());
             }
         });
-        btnPanel.add(submitBtn);
+        footer.add(cancelBtn);
+        footer.add(submitBtn);
+        root.add(footer, BorderLayout.SOUTH);
 
-        JButton cancelBtn = AppStyles.makeRoundedButton("Cancel", AppStyles.SECONDARY);
-        cancelBtn.addActionListener(e -> dialog.dispose());
-        btnPanel.add(cancelBtn);
-
-        dialog.add(btnPanel, BorderLayout.SOUTH);
+        dialog.setContentPane(root);
+        dialog.getRootPane().setDefaultButton(submitBtn);
         dialog.setVisible(true);
     }
 
     private void recalculateDuration(String startStr, String endStr, JTextField durationField) {
-        if (startStr.isEmpty() || endStr.isEmpty()) {
-            durationField.setText("");
-            return;
-        }
+        if (startStr.isEmpty() || endStr.isEmpty()) { durationField.setText(""); return; }
         try {
             LocalTime start = LocalTime.parse(startStr, DateTimeFormatter.ofPattern("HH:mm"));
             LocalTime end = LocalTime.parse(endStr, DateTimeFormatter.ofPattern("HH:mm"));
             if (end.isAfter(start)) {
-                double hours = java.time.Duration.between(start, end).toMinutes() / 60.0;
-                durationField.setText(String.format("%.2f", hours));
+                double hours = Duration.between(start, end).toMinutes() / 60.0;
+                durationField.setText(String.format("%.2f hrs", hours));
             } else {
                 durationField.setText("");
             }
@@ -322,66 +323,48 @@ public class OvertimePanel extends javax.swing.JPanel {
 
     private void loadMyRequests() {
         myRequestsModel.setRowCount(0);
-        String statusFilter = (String) myStatusFilter.getSelectedItem();
-        if ("All".equals(statusFilter)) {
-            statusFilter = null;
-        }
-        List<OvertimeRequest> list = overtimeStore.getByNip(currentUser.getNip(), statusFilter);
-        for (OvertimeRequest r : list) {
+        String status = (String) myStatusFilter.getSelectedItem();
+        if ("All".equals(status)) status = null;
+        for (OvertimeRequest r : overtimeStore.getByNip(currentUser.getNip(), status)) {
             myRequestsModel.addRow(new Object[]{
-                r.getOvertimeDate(),
-                r.getStartTime(),
-                r.getEndTime(),
-                String.format("%.2f", r.getDurationHours()),
-                r.getReason(),
-                r.getStatus(),
-                r.getRequestedAt(),
-                r.getReviewedByName() != null ? r.getReviewedByName() : r.getReviewedBy(),
-                r.getReviewedAt()
+                    r.getOvertimeDate(), r.getStartTime(), r.getEndTime(),
+                    String.format("%.2f", r.getDurationHours()), r.getReason(), r.getStatus(),
+                    r.getRequestedAt(),
+                    r.getReviewedByName() != null ? r.getReviewedByName() : nonEmpty(r.getReviewedBy()),
+                    nonEmpty(r.getReviewedAt())
             });
         }
     }
 
     private void loadAllRequests() {
         allRequestsModel.setRowCount(0);
-        String statusFilter = (String) allStatusFilter.getSelectedItem();
-        if ("All".equals(statusFilter)) {
-            statusFilter = null;
-        }
-        List<OvertimeRequest> list = overtimeStore.getAll(statusFilter);
-        for (OvertimeRequest r : list) {
+        String status = (String) allStatusFilter.getSelectedItem();
+        if ("All".equals(status)) status = null;
+        for (OvertimeRequest r : overtimeStore.getAll(status)) {
             allRequestsModel.addRow(new Object[]{
-                r.getNip(),
-                r.getFullName(),
-                r.getOvertimeDate(),
-                r.getStartTime(),
-                r.getEndTime(),
-                String.format("%.2f", r.getDurationHours()),
-                r.getReason(),
-                r.getStatus(),
-                r.getRequestedAt(),
-                r.getReviewedByName() != null ? r.getReviewedByName() : r.getReviewedBy(),
-                r.getReviewedAt()
+                    r.getNip(), r.getFullName(), r.getOvertimeDate(), r.getStartTime(), r.getEndTime(),
+                    String.format("%.2f", r.getDurationHours()), r.getReason(), r.getStatus(),
+                    r.getRequestedAt(),
+                    r.getReviewedByName() != null ? r.getReviewedByName() : nonEmpty(r.getReviewedBy()),
+                    nonEmpty(r.getReviewedAt())
             });
         }
     }
 
-    @SuppressWarnings("unchecked")
-    // <editor-fold defaultstate="collapsed" desc="Generated Code">//GEN-BEGIN:initComponents
-    private void initComponents() {
+    private static DefaultTableModel readOnlyModel(String[] cols) {
+        return new DefaultTableModel(cols, 0) {
+            @Override public boolean isCellEditable(int row, int col) { return false; }
+        };
+    }
 
-        javax.swing.GroupLayout layout = new javax.swing.GroupLayout(this);
-        this.setLayout(layout);
-        layout.setHorizontalGroup(
-            layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
-            .addGap(0, 900, Short.MAX_VALUE)
-        );
-        layout.setVerticalGroup(
-            layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
-            .addGap(0, 700, Short.MAX_VALUE)
-        );
-    }// </editor-fold>//GEN-END:initComponents
+    private static JLabel lbl(String text) {
+        JLabel l = new JLabel(text);
+        l.setFont(AppTheme.FONT_SMALL_BOLD);
+        l.setForeground(AppTheme.TEXT_PRIMARY);
+        return l;
+    }
 
-    // Variables declaration - do not modify//GEN-BEGIN:variables
-    // End of variables declaration//GEN-END:variables
+    private static String nonEmpty(String s) {
+        return (s == null || s.trim().isEmpty()) ? "\u2014" : s;
+    }
 }

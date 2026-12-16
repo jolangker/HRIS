@@ -20,7 +20,13 @@ public class AttendanceStore {
     private static final DateTimeFormatter DATE_FMT = DateTimeFormatter.ofPattern("yyyy-MM-dd");
 
     public AttendanceStore() {
-        seedIfEmpty();
+        this(false);
+    }
+
+    protected AttendanceStore(boolean skipSeed) {
+        if (!skipSeed) {
+            seedIfEmpty();
+        }
     }
 
     private void seedIfEmpty() {

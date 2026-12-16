@@ -1,115 +1,102 @@
 package hris.ui;
 
 import hris.store.MasterDataStore;
-import java.awt.CardLayout;
+import hris.ui.components.CardPanel;
+import java.awt.*;
 import java.util.ArrayList;
 import java.util.List;
-import javax.swing.Box;
-import javax.swing.JLabel;
-import javax.swing.JPanel;
+import javax.swing.*;
+import javax.swing.border.EmptyBorder;
 
-public class SettingsPanel extends javax.swing.JPanel {
+/**
+ * Swiss Daylight Settings workspace: left sub-navigation card + right detail card.
+ */
+public class SettingsPanel extends JPanel {
 
-    private final MasterDataStore store;
-    private final List<SettingsNavItem> navItems;
-    private final CardLayout cardLayout;
+    private MasterDataStore store;
+    private final List<SettingsNavItem> navItems = new ArrayList<>();
+    private final CardLayout cardLayout = new CardLayout();
+    private final JPanel rightPanel = new JPanel(cardLayout);
+    private final JPanel navList = new JPanel();
 
     public SettingsPanel() {
-        this.store = MasterDataStore.getInstance();
-        this.navItems = new ArrayList<>();
-        initComponents();
-        cardLayout = (CardLayout) rightPanel.getLayout();
-        postInit();
+        try {
+            this.store = MasterDataStore.getInstance();
+        } catch (Exception ignored) {
+            this.store = null;
+        }
+        buildUi();
     }
 
-    private void postInit() {
-        JLabel masterDataHeader = new JLabel("MASTER DATA");
-        AppStyles.styleSectionHeader(masterDataHeader);
-        masterDataHeader.setBorder(javax.swing.BorderFactory.createEmptyBorder(0, 12, 4, 8));
-        navPanel.add(masterDataHeader);
+    private void buildUi() {
+        setLayout(new BorderLayout(16, 0));
+        setBackground(AppTheme.CANVAS);
+        setBorder(new EmptyBorder(20, 24, 24, 24));
 
-        for (String category : store.getEditableCategoryNames()) {
-            addNavItem(category, new MasterDataDetailPanel(category, store));
+        // Left sub-nav card
+        CardPanel navCard = new CardPanel(new BorderLayout());
+        navCard.setPreferredSize(new Dimension(230, 0));
+
+        navList.setLayout(new BoxLayout(navList, BoxLayout.Y_AXIS));
+        navList.setBackground(AppTheme.SURFACE);
+        navList.setBorder(new EmptyBorder(14, 10, 14, 10));
+
+        addSectionHeader("MASTER DATA");
+        if (store != null) {
+            try {
+                for (String category : store.getEditableCategoryNames()) {
+                    addNavItem(category, new MasterDataDetailPanel(category, store));
+                }
+            } catch (Exception ignored) {}
         }
 
-        navPanel.add(Box.createVerticalStrut(20));
-
-        JLabel systemHeader = new JLabel("SYSTEM CONFIG");
-        AppStyles.styleSectionHeader(systemHeader);
-        systemHeader.setBorder(javax.swing.BorderFactory.createEmptyBorder(0, 12, 4, 8));
-        navPanel.add(systemHeader);
-
+        navList.add(Box.createVerticalStrut(14));
+        addSectionHeader("SYSTEM CONFIG");
         addNavItem("Office Hours", new OfficeHoursPanel());
+
+        JScrollPane navScroll = new JScrollPane(navList);
+        navScroll.setBorder(BorderFactory.createEmptyBorder());
+        navScroll.getViewport().setBackground(AppTheme.SURFACE);
+        navScroll.setHorizontalScrollBarPolicy(ScrollPaneConstants.HORIZONTAL_SCROLLBAR_NEVER);
+        navCard.add(navScroll, BorderLayout.CENTER);
+
+        // Right detail card
+        CardPanel rightCard = new CardPanel(new BorderLayout());
+        rightPanel.setBackground(AppTheme.SURFACE);
+        rightCard.add(rightPanel, BorderLayout.CENTER);
+
+        add(navCard, BorderLayout.WEST);
+        add(rightCard, BorderLayout.CENTER);
 
         if (!navItems.isEmpty()) {
             navItems.get(0).setSelected(true);
+            cardLayout.show(rightPanel, navItems.get(0).getItemName());
         }
     }
 
+    private void addSectionHeader(String text) {
+        JPanel wrap = new JPanel(new BorderLayout());
+        wrap.setOpaque(false);
+        wrap.setMaximumSize(new Dimension(Integer.MAX_VALUE, 24));
+        wrap.setBorder(new EmptyBorder(2, 10, 6, 8));
+        JLabel lbl = new JLabel(text);
+        lbl.setFont(AppTheme.FONT_CAPTION);
+        lbl.setForeground(AppTheme.TEXT_MUTED);
+        wrap.add(lbl, BorderLayout.WEST);
+        navList.add(wrap);
+    }
+
     private void addNavItem(String name, JPanel detailPanel) {
-        SettingsNavItem navItem = new SettingsNavItem(name);
-        navItems.add(navItem);
-        navPanel.add(navItem);
+        SettingsNavItem item = new SettingsNavItem(name);
+        navItems.add(item);
+        navList.add(item);
+        navList.add(Box.createVerticalStrut(2));
         rightPanel.add(detailPanel, name);
 
-        navItem.addActionListener(e -> {
-            for (SettingsNavItem item : navItems) {
-                item.setSelected(false);
-            }
-            navItem.setSelected(true);
+        item.addActionListener(e -> {
+            for (SettingsNavItem n : navItems) n.setSelected(false);
+            item.setSelected(true);
             cardLayout.show(rightPanel, name);
         });
     }
-
-    @SuppressWarnings("unchecked")
-    // <editor-fold defaultstate="collapsed" desc="Generated Code">//GEN-BEGIN:initComponents
-    private void initComponents() {
-
-        jLabelTitle = new javax.swing.JLabel();
-        javax.swing.JScrollPane navScrollPane = new javax.swing.JScrollPane();
-        navPanel = new javax.swing.JPanel();
-        rightPanel = new javax.swing.JPanel();
-
-        jLabelTitle.setText("Settings");
-        jLabelTitle.setFont(new java.awt.Font("Segoe UI", java.awt.Font.BOLD, 18));
-
-        navPanel.setLayout(new javax.swing.BoxLayout(navPanel, javax.swing.BoxLayout.Y_AXIS));
-        navScrollPane.setViewportView(navPanel);
-        navScrollPane.setMinimumSize(new java.awt.Dimension(180, 0));
-        navScrollPane.setPreferredSize(new java.awt.Dimension(200, 0));
-
-        rightPanel.setLayout(new java.awt.CardLayout());
-
-        javax.swing.GroupLayout layout = new javax.swing.GroupLayout(this);
-        this.setLayout(layout);
-        layout.setHorizontalGroup(
-            layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
-            .addGroup(layout.createSequentialGroup()
-                .addContainerGap()
-                .addGroup(layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
-                    .addComponent(jLabelTitle)
-                    .addGroup(layout.createSequentialGroup()
-                        .addComponent(navScrollPane, javax.swing.GroupLayout.PREFERRED_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.PREFERRED_SIZE)
-                        .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
-                        .addComponent(rightPanel, javax.swing.GroupLayout.DEFAULT_SIZE, 500, Short.MAX_VALUE)))
-                .addContainerGap())
-        );
-        layout.setVerticalGroup(
-            layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
-            .addGroup(layout.createSequentialGroup()
-                .addContainerGap()
-                .addComponent(jLabelTitle)
-                .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
-                .addGroup(layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
-                    .addComponent(navScrollPane, javax.swing.GroupLayout.DEFAULT_SIZE, 400, Short.MAX_VALUE)
-                    .addComponent(rightPanel, javax.swing.GroupLayout.DEFAULT_SIZE, 400, Short.MAX_VALUE))
-                .addContainerGap())
-        );
-    }// </editor-fold>//GEN-END:initComponents
-
-    // Variables declaration - do not modify//GEN-BEGIN:variables
-    private javax.swing.JLabel jLabelTitle;
-    private javax.swing.JPanel navPanel;
-    private javax.swing.JPanel rightPanel;
-    // End of variables declaration//GEN-END:variables
 }

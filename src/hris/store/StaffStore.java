@@ -13,7 +13,13 @@ import java.util.List;
 public class StaffStore {
 
     public StaffStore() {
-        seedIfEmpty();
+        this(false);
+    }
+
+    protected StaffStore(boolean skipSeed) {
+        if (!skipSeed) {
+            seedIfEmpty();
+        }
     }
 
     private void seedIfEmpty() {

@@ -1,10 +1,7 @@
-/*
- * Click nbfs://nbhost/SystemFileSystem/Templates/Licenses/license-default.txt to change this license
- * Click nbfs://nbhost/SystemFileSystem/Templates/GUIForms/JFrame.java to edit this template
- */
 package hris;
 
 import hris.auth.AuthSession;
+import hris.model.Attendance;
 import hris.model.Staff;
 import hris.store.ApprovalRequestStore;
 import hris.store.AttendanceCorrectionStore;
@@ -14,17 +11,30 @@ import hris.store.OvertimeStore;
 import hris.store.ReportsStore;
 import hris.store.StaffStore;
 import hris.ui.*;
+import hris.ui.components.AvatarCircle;
+import hris.ui.components.Icons;
+import hris.ui.components.ToastNotification;
+import hris.ui.components.UiButtons;
+import java.awt.*;
+import java.awt.event.MouseAdapter;
+import java.awt.event.MouseEvent;
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
+import java.util.LinkedHashMap;
+import java.util.Map;
+import javax.swing.*;
+import javax.swing.border.EmptyBorder;
 
 /**
- *
- * @author User
+ * Main application shell for DeskHR (Swiss Daylight layout).
+ * Features a grouped white sidebar with pending approval badge, a unified top
+ * utility bar with live clock & Clock In/Out controls, and a CardLayout workspace.
  */
-public class HRISDashboard extends javax.swing.JFrame {
+public class HRISDashboard extends JFrame {
 
-    private static final java.util.logging.Logger logger = java.util.logging.Logger.getLogger(HRISDashboard.class.getName());
+    private static final DateTimeFormatter HEADER_DATE_FMT = DateTimeFormatter.ofPattern("EEEE, dd MMM yyyy");
+    private static final DateTimeFormatter CLOCK_FMT = DateTimeFormatter.ofPattern("HH:mm:ss");
 
-    private final java.awt.CardLayout cardLayout;
-    private javax.swing.JButton activeSidebarBtn = null;
     private final StaffStore staffStore;
     private final AttendanceStore attendanceStore;
     private final AttendanceCorrectionStore correctionStore;
@@ -34,378 +44,508 @@ public class HRISDashboard extends javax.swing.JFrame {
     private final ReportsStore reportsStore;
     private final Staff currentUser;
 
-    private javax.swing.JLabel clockLabel;
-    private javax.swing.JLabel dateLabel;
-    private javax.swing.JButton clockInBtn;
-    private javax.swing.JButton clockOutBtn;
+    private final CardLayout cardLayout = new CardLayout();
+    private final JPanel contentPanel = new JPanel(cardLayout);
+    private final JPanel navListPanel = new JPanel();
+    private final Map<String, SidebarNavItem> navItems = new LinkedHashMap<>();
+    private final Map<String, String> moduleSubtitles = new LinkedHashMap<>();
 
-    private static final java.awt.Color SIDEBAR_BG = new java.awt.Color(30, 41, 59);
-    private static final java.awt.Color BTN_ACTIVE = new java.awt.Color(59, 130, 246);
-    private static final java.awt.Color BTN_INACTIVE = new java.awt.Color(51, 65, 85);
-    private static final java.awt.Color BTN_HOVER = new java.awt.Color(71, 85, 105);
+    private SidebarNavItem activeNavItem;
+    private SidebarNavItem approvalsNavItem;
+    private DashboardPanel dashboardPanel;
 
-    /**
-     * Creates new form HRISDashboard
-     */
+    private JLabel headerTitleLabel;
+    private JLabel headerSubtitleLabel;
+    private JLabel clockLabel;
+    private JButton clockInBtn;
+    private JButton clockOutBtn;
+    private Timer clockTimer;
+    private String currentModule = "Dashboard";
+
     public HRISDashboard(Staff currentUser) {
-        this.currentUser = currentUser;
-        this.staffStore = new StaffStore();
-        this.attendanceStore = new AttendanceStore();
-        this.correctionStore = new AttendanceCorrectionStore();
-        this.leaveStore = new LeaveStore();
-        this.overtimeStore = new OvertimeStore();
-        this.approvalRequestStore = new ApprovalRequestStore(attendanceStore, leaveStore, overtimeStore);
-        this.reportsStore = new ReportsStore();
-        initComponents();
+        this(currentUser, createDefaultStores());
+    }
 
-        setTitle("DeskHR Dashboard");
-        setSize(1100, 750);
+    private static Object[] createDefaultStores() {
+        StaffStore staffStore = new StaffStore();
+        AttendanceStore attendanceStore = new AttendanceStore();
+        AttendanceCorrectionStore correctionStore = new AttendanceCorrectionStore();
+        LeaveStore leaveStore = new LeaveStore();
+        OvertimeStore overtimeStore = new OvertimeStore();
+        ApprovalRequestStore approvalRequestStore = new ApprovalRequestStore(attendanceStore, leaveStore, overtimeStore);
+        ReportsStore reportsStore = new ReportsStore();
+        return new Object[]{staffStore, attendanceStore, correctionStore, leaveStore, overtimeStore, approvalRequestStore, reportsStore};
+    }
+
+    private HRISDashboard(Staff currentUser, Object[] stores) {
+        this(currentUser,
+                (StaffStore) stores[0],
+                (AttendanceStore) stores[1],
+                (AttendanceCorrectionStore) stores[2],
+                (LeaveStore) stores[3],
+                (OvertimeStore) stores[4],
+                (ApprovalRequestStore) stores[5],
+                (ReportsStore) stores[6]);
+    }
+
+    public HRISDashboard(Staff currentUser,
+                         StaffStore staffStore,
+                         AttendanceStore attendanceStore,
+                         AttendanceCorrectionStore correctionStore,
+                         LeaveStore leaveStore,
+                         OvertimeStore overtimeStore,
+                         ApprovalRequestStore approvalRequestStore,
+                         ReportsStore reportsStore) {
+        AppTheme.install();
+        this.currentUser = currentUser;
+        this.staffStore = staffStore;
+        this.attendanceStore = attendanceStore;
+        this.correctionStore = correctionStore;
+        this.leaveStore = leaveStore;
+        this.overtimeStore = overtimeStore;
+        this.approvalRequestStore = approvalRequestStore;
+        this.reportsStore = reportsStore;
+
+        buildShell();
+        addAllModules();
+        startClock();
+        refreshClockButtons();
+        refreshApprovalBadge();
+        navigateTo("Dashboard");
+    }
+
+    private void buildShell() {
+        setTitle("DeskHR");
+        setDefaultCloseOperation(WindowConstants.EXIT_ON_CLOSE);
+        setSize(1344, 756);
+        setMinimumSize(new Dimension(1060, 680));
         setLocationRelativeTo(null);
 
-        sidebarPanel.setBackground(SIDEBAR_BG);
-        sidebarPanel.setLayout(new javax.swing.BoxLayout(sidebarPanel, javax.swing.BoxLayout.Y_AXIS));
-        sidebarPanel.setBorder(javax.swing.BorderFactory.createEmptyBorder(10, 0, 10, 0));
+        JPanel root = new JPanel(new BorderLayout());
+        root.setBackground(AppTheme.CANVAS);
 
-        javax.swing.JLabel logoLabel = new javax.swing.JLabel("DeskHR");
-        logoLabel.setFont(new java.awt.Font("Segoe UI", java.awt.Font.BOLD, 24));
-        logoLabel.setForeground(java.awt.Color.WHITE);
-        logoLabel.setAlignmentX(java.awt.Component.CENTER_ALIGNMENT);
-        logoLabel.setBorder(javax.swing.BorderFactory.createEmptyBorder(0, 0, 20, 0));
-        sidebarPanel.add(logoLabel);
+        root.add(buildSidebar(), BorderLayout.WEST);
 
-        cardLayout = new java.awt.CardLayout();
-        contentPanel.setLayout(cardLayout);
-        contentPanel.setBackground(java.awt.Color.WHITE);
+        JPanel rightWorkspace = new JPanel(new BorderLayout());
+        rightWorkspace.setBackground(AppTheme.CANVAS);
+        rightWorkspace.add(buildTopHeader(), BorderLayout.NORTH);
 
-        addUserInfo();
-        addClockPanel();
-        addAllModules();
+        contentPanel.setBackground(AppTheme.CANVAS);
+        rightWorkspace.add(contentPanel, BorderLayout.CENTER);
+
+        root.add(rightWorkspace, BorderLayout.CENTER);
+        setContentPane(root);
     }
 
-    private void addUserInfo() {
-        String role = currentUser.getRole() != null ? currentUser.getRole() : "Staff";
-        javax.swing.JLabel userLabel = new javax.swing.JLabel("Welcome, " + currentUser.getFullName() + " (" + role + ")");
-        userLabel.setFont(new java.awt.Font("Segoe UI", java.awt.Font.PLAIN, 12));
-        userLabel.setForeground(new java.awt.Color(148, 163, 184));
-        userLabel.setAlignmentX(java.awt.Component.CENTER_ALIGNMENT);
-        userLabel.setHorizontalAlignment(javax.swing.SwingConstants.CENTER);
-        userLabel.setBorder(javax.swing.BorderFactory.createEmptyBorder(5, 5, 5, 5));
-        sidebarPanel.add(userLabel);
-        sidebarPanel.add(javax.swing.Box.createVerticalStrut(5));
+    private JPanel buildSidebar() {
+        JPanel sidebar = new JPanel(new BorderLayout());
+        sidebar.setPreferredSize(new Dimension(236, 0));
+        sidebar.setBackground(AppTheme.SURFACE);
+        sidebar.setBorder(BorderFactory.createMatteBorder(0, 0, 0, 1, AppTheme.BORDER));
+
+        // Brand Header (aligned with top bar height)
+        JPanel brandPanel = new JPanel(new FlowLayout(FlowLayout.LEFT, 10, 0));
+        brandPanel.setBackground(AppTheme.SURFACE);
+        brandPanel.setPreferredSize(new Dimension(236, 68));
+        brandPanel.setBorder(new EmptyBorder(18, 16, 16, 16));
+
+        JLabel brandIcon = new JLabel(Icons.brand(30));
+        JLabel brandTitle = new JLabel("DeskHR");
+        brandTitle.setFont(AppTheme.sansBold(18f));
+        brandTitle.setForeground(AppTheme.TEXT_PRIMARY);
+        brandPanel.add(brandIcon);
+        brandPanel.add(brandTitle);
+        sidebar.add(brandPanel, BorderLayout.NORTH);
+
+        // Navigation List
+        navListPanel.setLayout(new BoxLayout(navListPanel, BoxLayout.Y_AXIS));
+        navListPanel.setBackground(AppTheme.SURFACE);
+        navListPanel.setBorder(new EmptyBorder(6, 0, 12, 0));
+
+        JScrollPane navScroll = new JScrollPane(navListPanel);
+        navScroll.setBorder(BorderFactory.createEmptyBorder());
+        navScroll.setHorizontalScrollBarPolicy(ScrollPaneConstants.HORIZONTAL_SCROLLBAR_NEVER);
+        navScroll.getViewport().setBackground(AppTheme.SURFACE);
+        navScroll.getVerticalScrollBar().setUnitIncrement(12);
+        sidebar.add(navScroll, BorderLayout.CENTER);
+
+        // User Footer Card
+        JPanel footer = new JPanel(new BorderLayout(10, 0));
+        footer.setBackground(AppTheme.SURFACE);
+        footer.setBorder(BorderFactory.createCompoundBorder(
+                BorderFactory.createMatteBorder(1, 0, 0, 0, AppTheme.BORDER),
+                new EmptyBorder(14, 16, 14, 14)));
+
+        String fullName = currentUser.getFullName() != null ? currentUser.getFullName() : "User";
+        String role = "Admin".equals(currentUser.getRole()) ? "HR Admin" : (currentUser.getRole() != null ? currentUser.getRole() : "Staff");
+
+        AvatarCircle avatar = new AvatarCircle(fullName, 36);
+        footer.add(avatar, BorderLayout.WEST);
+
+        JPanel userMeta = new JPanel();
+        userMeta.setLayout(new BoxLayout(userMeta, BoxLayout.Y_AXIS));
+        userMeta.setOpaque(false);
+
+        JLabel nameLbl = new JLabel(fullName);
+        nameLbl.setFont(AppTheme.FONT_BODY_BOLD);
+        nameLbl.setForeground(AppTheme.TEXT_PRIMARY);
+        JLabel roleLbl = new JLabel(role);
+        roleLbl.setFont(AppTheme.FONT_SMALL);
+        roleLbl.setForeground(AppTheme.TEXT_MUTED);
+        userMeta.add(nameLbl);
+        userMeta.add(roleLbl);
+        footer.add(userMeta, BorderLayout.CENTER);
+
+        JButton logoutBtn = UiButtons.iconButton(Icons.get("logout", 16, AppTheme.TEXT_SECONDARY), "Sign out");
+        logoutBtn.setPreferredSize(new Dimension(34, 34));
+        logoutBtn.addActionListener(e -> handleLogout());
+        footer.add(logoutBtn, BorderLayout.EAST);
+
+        sidebar.add(footer, BorderLayout.SOUTH);
+        return sidebar;
     }
 
-    private void addClockPanel() {
-        javax.swing.JPanel clockPanel = new javax.swing.JPanel();
-        clockPanel.setLayout(new javax.swing.BoxLayout(clockPanel, javax.swing.BoxLayout.Y_AXIS));
-        clockPanel.setBackground(SIDEBAR_BG);
-        clockPanel.setAlignmentX(java.awt.Component.CENTER_ALIGNMENT);
-        clockPanel.setMaximumSize(new java.awt.Dimension(200, 130));
-        clockPanel.setBorder(javax.swing.BorderFactory.createEmptyBorder(5, 10, 5, 10));
+    private JPanel buildTopHeader() {
+        JPanel header = new JPanel(new BorderLayout(16, 0));
+        header.setBackground(AppTheme.SURFACE);
+        header.setPreferredSize(new Dimension(0, 68));
+        header.setBorder(BorderFactory.createCompoundBorder(
+                BorderFactory.createMatteBorder(0, 0, 1, 0, AppTheme.BORDER),
+                new EmptyBorder(12, 24, 12, 24)));
 
-        dateLabel = new javax.swing.JLabel();
-        dateLabel.setFont(new java.awt.Font("Segoe UI", java.awt.Font.PLAIN, 11));
-        dateLabel.setForeground(new java.awt.Color(148, 163, 184));
-        dateLabel.setAlignmentX(java.awt.Component.CENTER_ALIGNMENT);
-        dateLabel.setHorizontalAlignment(javax.swing.SwingConstants.CENTER);
+        // Left: Page title & subtitle
+        JPanel titleStack = new JPanel();
+        titleStack.setLayout(new BoxLayout(titleStack, BoxLayout.Y_AXIS));
+        titleStack.setOpaque(false);
 
-        clockLabel = new javax.swing.JLabel();
-        clockLabel.setFont(new java.awt.Font("Segoe UI", java.awt.Font.BOLD, 22));
-        clockLabel.setForeground(java.awt.Color.WHITE);
-        clockLabel.setAlignmentX(java.awt.Component.CENTER_ALIGNMENT);
-        clockLabel.setHorizontalAlignment(javax.swing.SwingConstants.CENTER);
+        headerTitleLabel = new JLabel("Dashboard");
+        headerTitleLabel.setFont(AppTheme.FONT_PAGE_TITLE);
+        headerTitleLabel.setForeground(AppTheme.TEXT_PRIMARY);
+        headerTitleLabel.setMaximumSize(new Dimension(Integer.MAX_VALUE, 28));
 
-        javax.swing.JPanel buttonPanel = new javax.swing.JPanel(new java.awt.FlowLayout(java.awt.FlowLayout.CENTER, 4, 0));
-        buttonPanel.setBackground(SIDEBAR_BG);
-        buttonPanel.setAlignmentX(java.awt.Component.CENTER_ALIGNMENT);
+        headerSubtitleLabel = new JLabel(LocalDateTime.now().format(HEADER_DATE_FMT));
+        headerSubtitleLabel.setFont(AppTheme.FONT_SMALL);
+        headerSubtitleLabel.setForeground(AppTheme.TEXT_SECONDARY);
+        headerSubtitleLabel.setMaximumSize(new Dimension(Integer.MAX_VALUE, 20));
 
-        clockInBtn = new javax.swing.JButton("Clock In");
-        clockInBtn.setFont(new java.awt.Font(AppStyles.FONT_FAMILY, java.awt.Font.BOLD, 11));
-        AppStyles.styleButton(clockInBtn, AppStyles.SUCCESS);
-        clockInBtn.setPreferredSize(new java.awt.Dimension(85, 28));
+        titleStack.add(headerTitleLabel);
+        titleStack.add(Box.createVerticalStrut(2));
+        titleStack.add(headerSubtitleLabel);
+        header.add(titleStack, BorderLayout.CENTER);
 
-        clockOutBtn = new javax.swing.JButton("Clock Out");
-        clockOutBtn.setFont(new java.awt.Font(AppStyles.FONT_FAMILY, java.awt.Font.BOLD, 11));
-        AppStyles.styleButton(clockOutBtn, AppStyles.DANGER);
-        clockOutBtn.setPreferredSize(new java.awt.Dimension(85, 28));
+        // Right: Live monospace clock + Clock In / Clock Out buttons
+        JPanel utilityCluster = new JPanel(new FlowLayout(FlowLayout.RIGHT, 10, 4));
+        utilityCluster.setOpaque(false);
 
-        clockInBtn.addActionListener(e -> {
-            try {
-                attendanceStore.clockIn(currentUser.getNip());
-                refreshClockButtons();
-                javax.swing.JOptionPane.showMessageDialog(HRISDashboard.this,
-                        "Clocked in successfully!", "Clock In",
-                        javax.swing.JOptionPane.INFORMATION_MESSAGE);
-            } catch (IllegalStateException ex) {
-                javax.swing.JOptionPane.showMessageDialog(HRISDashboard.this,
-                        ex.getMessage(), "Clock In",
-                        javax.swing.JOptionPane.WARNING_MESSAGE);
-            } catch (Exception ex) {
-                javax.swing.JOptionPane.showMessageDialog(HRISDashboard.this,
-                        "Error: " + ex.getMessage(), "Clock In",
-                        javax.swing.JOptionPane.ERROR_MESSAGE);
-            }
-        });
+        clockLabel = new JLabel("00:00:00");
+        clockLabel.setFont(AppTheme.FONT_MONO_CLOCK);
+        clockLabel.setForeground(AppTheme.TEXT_PRIMARY);
+        clockLabel.setBorder(new EmptyBorder(0, 0, 0, 6));
+        utilityCluster.add(clockLabel);
 
-        clockOutBtn.addActionListener(e -> {
-            try {
-                attendanceStore.clockOut(currentUser.getNip());
-                refreshClockButtons();
-                javax.swing.JOptionPane.showMessageDialog(HRISDashboard.this,
-                        "Clocked out successfully!", "Clock Out",
-                        javax.swing.JOptionPane.INFORMATION_MESSAGE);
-            } catch (IllegalStateException ex) {
-                javax.swing.JOptionPane.showMessageDialog(HRISDashboard.this,
-                        ex.getMessage(), "Clock Out",
-                        javax.swing.JOptionPane.WARNING_MESSAGE);
-            } catch (Exception ex) {
-                javax.swing.JOptionPane.showMessageDialog(HRISDashboard.this,
-                        "Error: " + ex.getMessage(), "Clock Out",
-                        javax.swing.JOptionPane.ERROR_MESSAGE);
-            }
-        });
+        clockInBtn = UiButtons.primary("Clock In", Icons.get("clock-in", 15, Color.WHITE));
+        clockInBtn.setPreferredSize(new Dimension(118, 36));
+        clockInBtn.addActionListener(e -> handleClockIn());
+        utilityCluster.add(clockInBtn);
 
-        buttonPanel.add(clockInBtn);
-        buttonPanel.add(clockOutBtn);
+        clockOutBtn = UiButtons.secondary("Clock Out", Icons.get("clock-out", 15, AppTheme.TEXT_SECONDARY));
+        clockOutBtn.setPreferredSize(new Dimension(128, 36));
+        clockOutBtn.addActionListener(e -> handleClockOut());
+        utilityCluster.add(clockOutBtn);
 
-        clockPanel.add(dateLabel);
-        clockPanel.add(clockLabel);
-        clockPanel.add(javax.swing.Box.createVerticalStrut(6));
-        clockPanel.add(buttonPanel);
-
-        sidebarPanel.add(clockPanel);
-        sidebarPanel.add(javax.swing.Box.createVerticalStrut(5));
-
-        updateDateTime();
-        refreshClockButtons();
-
-        javax.swing.Timer timer = new javax.swing.Timer(1000, e -> {
-            updateDateTime();
-        });
-        timer.start();
-    }
-
-    private void updateDateTime() {
-        java.time.LocalDateTime now = java.time.LocalDateTime.now();
-        dateLabel.setText(now.format(java.time.format.DateTimeFormatter.ofPattern("EEE, dd MMM yyyy")));
-        clockLabel.setText(now.format(java.time.format.DateTimeFormatter.ofPattern("HH:mm:ss")));
-    }
-
-    private void refreshClockButtons() {
-        hris.model.Attendance today = attendanceStore.getTodayRecord(currentUser.getNip());
-        if (today == null || today.getClockIn() == null || today.getClockIn().isEmpty()) {
-            clockInBtn.setEnabled(true);
-            clockOutBtn.setEnabled(false);
-        } else if (today.getClockOut() == null || today.getClockOut().isEmpty()) {
-            clockInBtn.setEnabled(false);
-            clockOutBtn.setEnabled(true);
-        } else {
-            clockInBtn.setEnabled(false);
-            clockOutBtn.setEnabled(false);
-        }
+        header.add(utilityCluster, BorderLayout.EAST);
+        return header;
     }
 
     private void addAllModules() {
         boolean isAdmin = "Admin".equals(currentUser.getRole());
 
-        addModule("Dashboard", new DashboardPanel(
-            staffStore, attendanceStore, leaveStore, overtimeStore,
-            approvalRequestStore, currentUser), sidebarPanel);
+        // WORKSPACE
+        addSectionLabel("WORKSPACE");
+        dashboardPanel = new DashboardPanel(
+                staffStore, attendanceStore, leaveStore, overtimeStore,
+                approvalRequestStore, currentUser, () -> navigateTo("Approvals"));
+        addModule("Dashboard", "dashboard", null, dashboardPanel);
+        addModule("Profile", "profile", "Personal information and account security", new ProfilePanel(staffStore));
 
-        addModule("Profile", new ProfilePanel(staffStore), sidebarPanel);
-        addModule("Attendance", new AttendancePanel(attendanceStore, correctionStore, currentUser), sidebarPanel);
-        addModule("Leave", new LeavePanel(leaveStore, currentUser), sidebarPanel);
-        addModule("Overtime", new OvertimePanel(overtimeStore, currentUser), sidebarPanel);
-        addModule("Approval Request", new ApprovalPanel(approvalRequestStore, attendanceStore, leaveStore, overtimeStore, currentUser), sidebarPanel);
+        // TIME & REQUESTS
+        addSectionLabel("TIME & REQUESTS");
+        addModule("Attendance", "attendance", "Daily attendance records and correction requests",
+                new AttendancePanel(attendanceStore, correctionStore, currentUser));
+        addModule("Leave", "leave", "Leave requests, balances, and annual entitlements",
+                new LeavePanel(leaveStore, currentUser));
+        addModule("Overtime", "overtime", "Submit and track overtime hours",
+                new OvertimePanel(overtimeStore, currentUser));
+        approvalsNavItem = addModule("Approvals", "approvals", "Review pending attendance, leave, and overtime requests",
+                new ApprovalPanel(approvalRequestStore, attendanceStore, leaveStore, overtimeStore, currentUser, this::refreshApprovalBadge));
+
+        // ADMINISTRATION (Admin only)
         if (isAdmin) {
-            addModule("Data Staff", new StaffPanel(staffStore), sidebarPanel);
-            addModule("Reports", new ReportsPanel(reportsStore, staffStore), sidebarPanel);
-            addModule("Settings", new SettingsPanel(), sidebarPanel);
+            addSectionLabel("ADMINISTRATION");
+            addModule("Staff Directory", "staff", "Manage employee records, roles, and access",
+                    new StaffPanel(staffStore));
+            addModule("Reports", "reports", "Generate operational reports and export to CSV or PDF",
+                    new ReportsPanel(reportsStore, staffStore));
+            addModule("Settings", "settings", "Configure master data categories and office hours",
+                    new SettingsPanel());
+        }
+    }
+
+    private void addSectionLabel(String title) {
+        if (navListPanel.getComponentCount() > 0) {
+            navListPanel.add(Box.createVerticalStrut(14));
+        }
+        JPanel wrap = new JPanel(new BorderLayout());
+        wrap.setOpaque(false);
+        wrap.setMaximumSize(new Dimension(Integer.MAX_VALUE, 26));
+        wrap.setBorder(new EmptyBorder(4, 20, 4, 16));
+        JLabel lbl = new JLabel(title);
+        lbl.setFont(AppTheme.FONT_CAPTION);
+        lbl.setForeground(AppTheme.TEXT_MUTED);
+        wrap.add(lbl, BorderLayout.WEST);
+        navListPanel.add(wrap);
+    }
+
+    private SidebarNavItem addModule(String name, String iconName, String subtitle, JPanel panel) {
+        SidebarNavItem item = new SidebarNavItem(name, iconName);
+        item.addActionListener(() -> navigateTo(name));
+        navItems.put(name, item);
+        moduleSubtitles.put(name, subtitle);
+        contentPanel.add(panel, name);
+        navListPanel.add(item);
+        navListPanel.add(Box.createVerticalStrut(2));
+        return item;
+    }
+
+    public void navigateTo(String name) {
+        SidebarNavItem target = navItems.get(name);
+        if (target == null) return;
+        currentModule = name;
+        if (activeNavItem != null) {
+            activeNavItem.setActive(false);
+        }
+        target.setActive(true);
+        activeNavItem = target;
+
+        headerTitleLabel.setText(name);
+        String sub = moduleSubtitles.get(name);
+        if (sub == null) {
+            headerSubtitleLabel.setText(LocalDateTime.now().format(HEADER_DATE_FMT));
+        } else {
+            headerSubtitleLabel.setText(sub);
         }
 
-        sidebarPanel.add(javax.swing.Box.createVerticalStrut(10));
+        cardLayout.show(contentPanel, name);
+        refreshApprovalBadge();
+    }
 
-        javax.swing.JButton logoutBtn = createSidebarButton("Logout");
-        logoutBtn.setBackground(new java.awt.Color(239, 68, 68));
-        logoutBtn.addMouseListener(new java.awt.event.MouseAdapter() {
-            @Override
-            public void mouseEntered(java.awt.event.MouseEvent evt) {
-                logoutBtn.setBackground(new java.awt.Color(248, 113, 113));
+    private void startClock() {
+        updateDateTime();
+        clockTimer = new Timer(1000, e -> updateDateTime());
+        clockTimer.start();
+    }
+
+    private void updateDateTime() {
+        LocalDateTime now = LocalDateTime.now();
+        clockLabel.setText(now.format(CLOCK_FMT));
+        if ("Dashboard".equals(currentModule)) {
+            headerSubtitleLabel.setText(now.format(HEADER_DATE_FMT));
+        }
+    }
+
+    private void refreshClockButtons() {
+        try {
+            Attendance today = attendanceStore.getTodayRecord(currentUser.getNip());
+            if (today == null || today.getClockIn() == null || today.getClockIn().isEmpty()) {
+                clockInBtn.setEnabled(true);
+                clockOutBtn.setEnabled(false);
+            } else if (today.getClockOut() == null || today.getClockOut().isEmpty()) {
+                clockInBtn.setEnabled(false);
+                clockOutBtn.setEnabled(true);
+            } else {
+                clockInBtn.setEnabled(false);
+                clockOutBtn.setEnabled(false);
             }
-            @Override
-            public void mouseExited(java.awt.event.MouseEvent evt) {
-                logoutBtn.setBackground(new java.awt.Color(239, 68, 68));
-            }
-        });
-        logoutBtn.addActionListener(e -> {
+        } catch (Exception ex) {
+            clockInBtn.setEnabled(true);
+            clockOutBtn.setEnabled(false);
+        }
+    }
+
+    public void refreshApprovalBadge() {
+        if (approvalsNavItem == null) return;
+        try {
+            int pending = approvalRequestStore.countPendingForUser(currentUser);
+            approvalsNavItem.setBadgeCount(pending);
+        } catch (Exception ignored) {
+            approvalsNavItem.setBadgeCount(0);
+        }
+    }
+
+    private void handleClockIn() {
+        try {
+            attendanceStore.clockIn(currentUser.getNip());
+            refreshClockButtons();
+            if (dashboardPanel != null) dashboardPanel.refreshDashboard();
+            ToastNotification.success(this, "Clocked in successfully at " + LocalDateTime.now().format(DateTimeFormatter.ofPattern("HH:mm")));
+        } catch (IllegalStateException ex) {
+            ToastNotification.warning(this, ex.getMessage());
+        } catch (Exception ex) {
+            ToastNotification.error(this, "Clock in failed: " + ex.getMessage());
+        }
+    }
+
+    private void handleClockOut() {
+        try {
+            attendanceStore.clockOut(currentUser.getNip());
+            refreshClockButtons();
+            if (dashboardPanel != null) dashboardPanel.refreshDashboard();
+            ToastNotification.success(this, "Clocked out successfully at " + LocalDateTime.now().format(DateTimeFormatter.ofPattern("HH:mm")));
+        } catch (IllegalStateException ex) {
+            ToastNotification.warning(this, ex.getMessage());
+        } catch (Exception ex) {
+            ToastNotification.error(this, "Clock out failed: " + ex.getMessage());
+        }
+    }
+
+    private void handleLogout() {
+        int confirm = JOptionPane.showConfirmDialog(
+                this,
+                "Are you sure you want to sign out of DeskHR?",
+                "Sign Out",
+                JOptionPane.YES_NO_OPTION,
+                JOptionPane.QUESTION_MESSAGE);
+        if (confirm == JOptionPane.YES_OPTION) {
+            if (clockTimer != null) clockTimer.stop();
             AuthSession.getInstance().logout();
             dispose();
             new LoginFrame().setVisible(true);
-        });
-        sidebarPanel.add(logoutBtn);
-
-        if (sidebarPanel.getComponentCount() > 2) {
-            javax.swing.JButton firstBtn = null;
-            for (int i = 0; i < sidebarPanel.getComponentCount(); i++) {
-                if (sidebarPanel.getComponent(i) instanceof javax.swing.JButton) {
-                    firstBtn = (javax.swing.JButton) sidebarPanel.getComponent(i);
-                    break;
-                }
-            }
-            if (firstBtn != null) {
-                firstBtn.doClick();
-            }
         }
     }
 
-    private javax.swing.JButton createSidebarButton(String text) {
-        javax.swing.JButton btn = new javax.swing.JButton(text);
-        btn.setFont(new java.awt.Font("Segoe UI", java.awt.Font.PLAIN, 14));
-        btn.setForeground(java.awt.Color.WHITE);
-        btn.setBackground(BTN_INACTIVE);
-        btn.setBorderPainted(false);
-        btn.setFocusPainted(false);
-        btn.setMaximumSize(new java.awt.Dimension(200, 45));
-        btn.setAlignmentX(java.awt.Component.CENTER_ALIGNMENT);
-        btn.setHorizontalAlignment(javax.swing.SwingConstants.LEFT);
-        btn.setBorder(javax.swing.BorderFactory.createEmptyBorder(0, 20, 0, 0));
-        btn.addMouseListener(new java.awt.event.MouseAdapter() {
-            @Override
-            public void mouseEntered(java.awt.event.MouseEvent evt) {
-                if (btn != activeSidebarBtn) {
-                    btn.setBackground(BTN_HOVER);
-                }
-            }
-            @Override
-            public void mouseExited(java.awt.event.MouseEvent evt) {
-                if (btn != activeSidebarBtn) {
-                    btn.setBackground(BTN_INACTIVE);
-                }
-            }
-        });
-        return btn;
-    }
-
-    private void addModule(String name, javax.swing.JPanel panel, javax.swing.JPanel sidebarPanel) {
-        javax.swing.JButton btn = new javax.swing.JButton(name);
-        btn.setFont(new java.awt.Font("Segoe UI", java.awt.Font.PLAIN, 14));
-        btn.setForeground(java.awt.Color.WHITE);
-        btn.setBackground(BTN_INACTIVE);
-        btn.setBorderPainted(false);
-        btn.setFocusPainted(false);
-        btn.setMaximumSize(new java.awt.Dimension(200, 45));
-        btn.setAlignmentX(java.awt.Component.CENTER_ALIGNMENT);
-        btn.setHorizontalAlignment(javax.swing.SwingConstants.LEFT);
-        btn.setBorder(javax.swing.BorderFactory.createEmptyBorder(0, 20, 0, 0));
-
-        btn.addMouseListener(new java.awt.event.MouseAdapter() {
-            @Override
-            public void mouseEntered(java.awt.event.MouseEvent evt) {
-                if (btn != activeSidebarBtn) {
-                    btn.setBackground(BTN_HOVER);
-                }
-            }
-
-            @Override
-            public void mouseExited(java.awt.event.MouseEvent evt) {
-                if (btn != activeSidebarBtn) {
-                    btn.setBackground(BTN_INACTIVE);
-                }
-            }
-        });
-
-        btn.addActionListener(e -> {
-            if (activeSidebarBtn != null) {
-                activeSidebarBtn.setBackground(BTN_INACTIVE);
-            }
-            btn.setBackground(BTN_ACTIVE);
-            activeSidebarBtn = btn;
-            cardLayout.show(contentPanel, name);
-        });
-
-        contentPanel.add(panel, name);
-        sidebarPanel.add(btn);
-    }
-
-    /**
-     * This method is called from within the constructor to initialize the form.
-     * WARNING: Do NOT modify this code. The content of this method is always
-     * regenerated by the Form Editor.
-     */
-    @SuppressWarnings("unchecked")
-    // <editor-fold defaultstate="collapsed" desc="Generated Code">//GEN-BEGIN:initComponents
-    private void initComponents() {
-
-        sidebarPanel = new javax.swing.JPanel();
-        contentPanel = new javax.swing.JPanel();
-
-        setDefaultCloseOperation(javax.swing.WindowConstants.EXIT_ON_CLOSE);
-
-        javax.swing.GroupLayout sidebarPanelLayout = new javax.swing.GroupLayout(sidebarPanel);
-        sidebarPanel.setLayout(sidebarPanelLayout);
-        sidebarPanelLayout.setHorizontalGroup(
-            sidebarPanelLayout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
-            .addGap(0, 200, Short.MAX_VALUE)
-        );
-        sidebarPanelLayout.setVerticalGroup(
-            sidebarPanelLayout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
-            .addGap(0, 700, Short.MAX_VALUE)
-        );
-
-        javax.swing.GroupLayout contentPanelLayout = new javax.swing.GroupLayout(contentPanel);
-        contentPanel.setLayout(contentPanelLayout);
-        contentPanelLayout.setHorizontalGroup(
-            contentPanelLayout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
-            .addGap(0, 900, Short.MAX_VALUE)
-        );
-        contentPanelLayout.setVerticalGroup(
-            contentPanelLayout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
-            .addGap(0, 700, Short.MAX_VALUE)
-        );
-
-        javax.swing.GroupLayout layout = new javax.swing.GroupLayout(getContentPane());
-        getContentPane().setLayout(layout);
-        layout.setHorizontalGroup(
-            layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
-            .addGroup(layout.createSequentialGroup()
-                .addComponent(sidebarPanel, javax.swing.GroupLayout.PREFERRED_SIZE, 200, javax.swing.GroupLayout.PREFERRED_SIZE)
-                .addComponent(contentPanel, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE))
-        );
-        layout.setVerticalGroup(
-            layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
-            .addComponent(sidebarPanel, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE)
-            .addComponent(contentPanel, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE)
-        );
-
-        pack();
-    }// </editor-fold>//GEN-END:initComponents
-
-    /**
-     * @param args the command line arguments
-     */
-    public static void main(String args[]) {
-        /* Set the Nimbus look and feel */
-        //<editor-fold defaultstate="collapsed" desc=" Look and feel setting code (optional) ">
-        /* If Nimbus (introduced in Java SE 6) is not available, stay with the default look and feel.
-         * For details see http://download.oracle.com/javase/tutorial/uiswing/lookandfeel/plaf.html
-         */
-        try {
-            for (javax.swing.UIManager.LookAndFeelInfo info : javax.swing.UIManager.getInstalledLookAndFeels()) {
-                if ("Nimbus".equals(info.getName())) {
-                    javax.swing.UIManager.setLookAndFeel(info.getClassName());
-                    break;
-                }
-            }
-        } catch (ReflectiveOperationException | javax.swing.UnsupportedLookAndFeelException ex) {
-            logger.log(java.util.logging.Level.SEVERE, null, ex);
+    @Override
+    public void dispose() {
+        if (clockTimer != null) {
+            clockTimer.stop();
         }
-        //</editor-fold>
-
-        /* Create and display the form */
-        java.awt.EventQueue.invokeLater(() -> new LoginFrame().setVisible(true));
+        super.dispose();
     }
 
-    // Variables declaration - do not modify//GEN-BEGIN:variables
-    private javax.swing.JPanel contentPanel;
-    private javax.swing.JPanel sidebarPanel;
-    // End of variables declaration//GEN-END:variables
+    /**
+     * Sidebar navigation row matching Swiss Daylight:
+     * 3px left cobalt indicator bar, #EFF6FF active pill, crisp 16px SVG icon, optional count badge.
+     */
+    private static final class SidebarNavItem extends JPanel {
+        private final String iconName;
+        private final JLabel iconLabel;
+        private final JLabel textLabel;
+        private final JLabel badgeLabel;
+        private boolean active = false;
+        private boolean hovered = false;
+        private Runnable action;
+
+        SidebarNavItem(String title, String iconName) {
+            this.iconName = iconName;
+            setLayout(new BorderLayout(10, 0));
+            setOpaque(false);
+            setMaximumSize(new Dimension(Integer.MAX_VALUE, 38));
+            setPreferredSize(new Dimension(236, 38));
+            setBorder(new EmptyBorder(0, 20, 0, 16));
+            setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+
+            iconLabel = new JLabel(Icons.nav(iconName, false));
+            textLabel = new JLabel(title);
+            textLabel.setFont(AppTheme.FONT_BODY);
+            textLabel.setForeground(AppTheme.TEXT_SECONDARY);
+
+            badgeLabel = new JLabel();
+            badgeLabel.setFont(AppTheme.FONT_CAPTION);
+            badgeLabel.setForeground(AppTheme.DANGER_TEXT);
+            badgeLabel.setHorizontalAlignment(SwingConstants.CENTER);
+            badgeLabel.setBorder(new EmptyBorder(2, 7, 2, 7));
+            badgeLabel.setVisible(false);
+
+            JPanel left = new JPanel(new BorderLayout(10, 0));
+            left.setOpaque(false);
+            left.add(iconLabel, BorderLayout.WEST);
+            left.add(textLabel, BorderLayout.CENTER);
+
+            JPanel badgeWrap = new JPanel(new GridBagLayout());
+            badgeWrap.setOpaque(false);
+            badgeWrap.add(badgeLabel);
+
+            add(left, BorderLayout.CENTER);
+            add(badgeWrap, BorderLayout.EAST);
+
+            addMouseListener(new MouseAdapter() {
+                @Override
+                public void mouseClicked(MouseEvent e) {
+                    if (action != null) action.run();
+                }
+                @Override
+                public void mouseEntered(MouseEvent e) {
+                    hovered = true;
+                    repaint();
+                }
+                @Override
+                public void mouseExited(MouseEvent e) {
+                    hovered = false;
+                    repaint();
+                }
+            });
+        }
+
+        void addActionListener(Runnable action) {
+            this.action = action;
+        }
+
+        void setActive(boolean active) {
+            this.active = active;
+            iconLabel.setIcon(Icons.nav(iconName, active));
+            textLabel.setFont(active ? AppTheme.FONT_BODY_BOLD : AppTheme.FONT_BODY);
+            textLabel.setForeground(active ? AppTheme.ACCENT : AppTheme.TEXT_SECONDARY);
+            repaint();
+        }
+
+        void setBadgeCount(int count) {
+            if (count > 0) {
+                badgeLabel.setText(String.valueOf(count));
+                badgeLabel.setVisible(true);
+            } else {
+                badgeLabel.setVisible(false);
+            }
+            revalidate();
+            repaint();
+        }
+
+        @Override
+        protected void paintComponent(Graphics g) {
+            Graphics2D g2 = (Graphics2D) g.create();
+            g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+
+            if (active) {
+                g2.setColor(AppTheme.ACCENT_SOFT);
+                g2.fillRoundRect(10, 1, getWidth() - 20, getHeight() - 2, 8, 8);
+                g2.setColor(AppTheme.ACCENT);
+                g2.fillRoundRect(0, 6, 3, getHeight() - 12, 3, 3);
+            } else if (hovered) {
+                g2.setColor(AppTheme.SURFACE_SUBTLE);
+                g2.fillRoundRect(10, 1, getWidth() - 20, getHeight() - 2, 8, 8);
+            }
+
+            if (badgeLabel.isVisible()) {
+                Rectangle b = SwingUtilities.convertRectangle(badgeLabel.getParent(), badgeLabel.getBounds(), this);
+                g2.setColor(AppTheme.DANGER_SOFT);
+                g2.fillRoundRect(b.x, b.y, b.width, b.height, b.height, b.height);
+            }
+
+            g2.dispose();
+            super.paintComponent(g);
+        }
+    }
+
+    public static void main(String[] args) {
+        AppTheme.install();
+        EventQueue.invokeLater(() -> new LoginFrame().setVisible(true));
+    }
 }

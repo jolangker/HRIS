@@ -1,26 +1,29 @@
 package hris.ui;
 
 import java.awt.*;
+import java.awt.geom.RoundRectangle2D;
 import javax.swing.*;
 
+/**
+ * Clean flat rounded surface with crisp 1px hairline border (Swiss Daylight card style).
+ */
 public class RoundedPanel extends JPanel {
 
     private int radius;
-    private int shadowSize;
-    private Color shadowColor = new Color(0, 0, 0, 30);
+    private Color borderColor = AppTheme.BORDER;
 
     public RoundedPanel() {
-        this(20, 4);
+        this(AppTheme.RADIUS_CARD, 0);
     }
 
     public RoundedPanel(int radius) {
-        this(radius, 4);
+        this(radius, 0);
     }
 
-    public RoundedPanel(int radius, int shadowSize) {
+    public RoundedPanel(int radius, int ignoredShadowSize) {
         this.radius = radius;
-        this.shadowSize = shadowSize;
         setOpaque(false);
+        setBackground(AppTheme.SURFACE);
     }
 
     @Override
@@ -28,22 +31,36 @@ public class RoundedPanel extends JPanel {
         Graphics2D g2 = (Graphics2D) g.create();
         g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
 
-        int w = getWidth();
-        int h = getHeight();
-
-        if (shadowSize > 0) {
-            g2.setColor(shadowColor);
-            g2.fillRoundRect(shadowSize, shadowSize,
-                    w - shadowSize - 1, h - shadowSize - 1,
-                    radius, radius);
-        }
+        double w = getWidth() - 1.0;
+        double h = getHeight() - 1.0;
+        Shape round = new RoundRectangle2D.Double(0.5, 0.5, Math.max(0, w - 0.5), Math.max(0, h - 0.5), radius, radius);
 
         g2.setColor(getBackground());
-        g2.fillRoundRect(0, 0, w - shadowSize - 1, h - 1,
-                radius, radius);
-
+        g2.fill(round);
         g2.dispose();
         super.paintComponent(g);
+    }
+
+    @Override
+    public void paint(Graphics g) {
+        Graphics2D g2 = (Graphics2D) g.create();
+        g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+        Shape clip = new RoundRectangle2D.Double(0, 0, getWidth(), getHeight(), radius, radius);
+        g2.clip(clip);
+        super.paint(g2);
+        g2.dispose();
+
+        if (borderColor != null) {
+            Graphics2D gb = (Graphics2D) g.create();
+            gb.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+            double w = getWidth() - 1.0;
+            double h = getHeight() - 1.0;
+            Shape round = new RoundRectangle2D.Double(0.5, 0.5, Math.max(0, w - 0.5), Math.max(0, h - 0.5), radius, radius);
+            gb.setColor(borderColor);
+            gb.setStroke(new BasicStroke(1f));
+            gb.draw(round);
+            gb.dispose();
+        }
     }
 
     public void setRadius(int radius) {
@@ -51,13 +68,8 @@ public class RoundedPanel extends JPanel {
         repaint();
     }
 
-    public void setShadowSize(int shadowSize) {
-        this.shadowSize = shadowSize;
-        repaint();
-    }
-
-    public void setShadowColor(Color shadowColor) {
-        this.shadowColor = shadowColor;
+    public void setBorderColor(Color borderColor) {
+        this.borderColor = borderColor;
         repaint();
     }
 }

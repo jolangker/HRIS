@@ -1,81 +1,68 @@
 package hris.ui;
 
+import com.formdev.flatlaf.FlatClientProperties;
+import hris.ui.components.ModernTable;
+import hris.ui.components.UiButtons;
 import javax.swing.*;
 import javax.swing.border.LineBorder;
-import javax.swing.table.DefaultTableCellRenderer;
-import javax.swing.table.JTableHeader;
 import java.awt.*;
 
+/**
+ * Shared styling helpers backed by Swiss Daylight (AppTheme + FlatLaf).
+ * Preserves existing public constants/methods for compatibility.
+ */
 public class AppStyles {
 
-    public static final String FONT_FAMILY = "Segoe UI";
+    public static final String FONT_FAMILY = AppTheme.FONT_SANS;
 
-    public static final Color PRIMARY   = new Color(59, 130, 246);
-    public static final Color SUCCESS   = new Color(34, 197, 94);
-    public static final Color DANGER    = new Color(239, 68, 68);
-    public static final Color WARNING   = new Color(245, 158, 11);
-    public static final Color SECONDARY = new Color(107, 114, 128);
-    public static final Color INFO      = new Color(99, 102, 241);
+    public static final Color PRIMARY   = AppTheme.ACCENT;
+    public static final Color SUCCESS   = AppTheme.SUCCESS;
+    public static final Color DANGER    = AppTheme.DANGER;
+    public static final Color WARNING   = AppTheme.WARNING;
+    public static final Color SECONDARY = AppTheme.TEXT_SECONDARY;
+    public static final Color INFO      = AppTheme.ACCENT;
 
-    public static final Color TEXT          = new Color(31, 41, 55);
-    public static final Color MUTED_TEXT    = new Color(107, 114, 128);
-    public static final Color BORDER        = new Color(209, 213, 219);
-    public static final Color TABLE_HEADER_BG = new Color(243, 244, 246);
-
-    private static final int CORNER_RADIUS = 10;
+    public static final Color TEXT            = AppTheme.TEXT_PRIMARY;
+    public static final Color MUTED_TEXT      = AppTheme.TEXT_SECONDARY;
+    public static final Color BORDER          = AppTheme.BORDER;
+    public static final Color TABLE_HEADER_BG = AppTheme.SURFACE_SUBTLE;
 
     public static void styleButton(JButton btn, Color bg) {
-        btn.setBackground(bg);
-        btn.setForeground(Color.WHITE);
-        btn.setContentAreaFilled(false);
-        btn.setFocusPainted(false);
-        btn.setBorderPainted(false);
-        btn.setOpaque(false);
-        btn.setFont(new Font(FONT_FAMILY, Font.BOLD, 12));
-        btn.setMinimumSize(new Dimension(0, 28));
-        btn.setPreferredSize(new Dimension(Math.max(btn.getPreferredSize().width, 80), 28));
-        btn.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
-        btn.setUI(new javax.swing.plaf.basic.BasicButtonUI() {
-            @Override
-            public void paint(Graphics g, JComponent c) {
-                JButton button = (JButton) c;
-                Graphics2D g2 = (Graphics2D) g.create();
-                g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-
-                if (!button.isEnabled()) {
-                    g2.setColor(new Color(bg.getRed(), bg.getGreen(), bg.getBlue(), 120));
-                } else {
-                    g2.setColor(bg);
-                }
-                g2.fillRoundRect(0, 0, c.getWidth() - 1, c.getHeight() - 1, CORNER_RADIUS, CORNER_RADIUS);
-                g2.dispose();
-                super.paint(g, c);
-            }
-        });
+        if (PRIMARY.equals(bg)) {
+            UiButtons.applyPrimary(btn);
+        } else if (DANGER.equals(bg)) {
+            UiButtons.applyDanger(btn);
+        } else if (SUCCESS.equals(bg)) {
+            UiButtons.applySuccess(btn);
+        } else if (SECONDARY.equals(bg)) {
+            UiButtons.applySecondary(btn);
+        } else {
+            UiButtons.applyTinted(btn, bg);
+        }
     }
 
     public static void stylePrimaryButton(JButton btn) {
-        styleButton(btn, PRIMARY);
+        UiButtons.applyPrimary(btn);
     }
 
     public static void styleSuccessButton(JButton btn) {
-        styleButton(btn, SUCCESS);
+        UiButtons.applySuccess(btn);
     }
 
     public static void styleDangerButton(JButton btn) {
-        styleButton(btn, DANGER);
+        UiButtons.applyDanger(btn);
     }
 
     public static void styleSecondaryButton(JButton btn) {
-        styleButton(btn, SECONDARY);
+        UiButtons.applySecondary(btn);
     }
 
     public static void styleWarningButton(JButton btn) {
-        styleButton(btn, WARNING);
+        UiButtons.applySecondary(btn);
     }
 
     public static void styleInfoButton(JButton btn) {
-        styleButton(btn, INFO);
+        UiButtons.applySecondary(btn);
     }
 
     public static JButton makeRoundedButton(String text, Color bg) {
@@ -85,80 +72,60 @@ public class AppStyles {
     }
 
     public static void styleTextField(JTextField field) {
-        field.setFont(new Font(FONT_FAMILY, Font.PLAIN, 13));
-        field.setBorder(BorderFactory.createCompoundBorder(
-                new LineBorder(BORDER, 1),
-                BorderFactory.createEmptyBorder(4, 6, 4, 6)));
-        field.setBackground(Color.WHITE);
+        field.setFont(AppTheme.FONT_BODY);
+        field.putClientProperty(FlatClientProperties.STYLE,
+                "arc: 8; margin: 5,10,5,10; borderColor: #CBD5E1; focusedBorderColor: #2563EB; background: #FFFFFF;");
     }
 
     public static void stylePasswordField(JPasswordField field) {
-        field.setFont(new Font(FONT_FAMILY, Font.PLAIN, 13));
-        field.setBorder(BorderFactory.createCompoundBorder(
-                new LineBorder(BORDER, 1),
-                BorderFactory.createEmptyBorder(4, 6, 4, 6)));
-        field.setBackground(Color.WHITE);
+        field.setFont(AppTheme.FONT_BODY);
+        field.putClientProperty(FlatClientProperties.STYLE,
+                "arc: 8; margin: 5,10,5,10; borderColor: #CBD5E1; focusedBorderColor: #2563EB; background: #FFFFFF; showRevealButton: true;");
     }
 
     public static void styleTextArea(JTextArea area) {
-        area.setFont(new Font(FONT_FAMILY, Font.PLAIN, 12));
-        area.setBorder(BorderFactory.createCompoundBorder(
-                new LineBorder(BORDER, 1),
-                BorderFactory.createEmptyBorder(4, 6, 4, 6)));
-        area.setBackground(Color.WHITE);
+        area.setFont(AppTheme.FONT_BODY);
+        area.setLineWrap(true);
+        area.setWrapStyleWord(true);
+        area.setBackground(AppTheme.SURFACE);
+        area.setForeground(AppTheme.TEXT_PRIMARY);
+        area.setBorder(BorderFactory.createEmptyBorder(8, 10, 8, 10));
     }
 
     public static void styleComboBox(JComboBox<?> combo) {
-        combo.setFont(new Font(FONT_FAMILY, Font.PLAIN, 13));
-        combo.setPreferredSize(new Dimension(combo.getPreferredSize().width, 26));
+        combo.setFont(AppTheme.FONT_BODY);
+        combo.putClientProperty(FlatClientProperties.STYLE,
+                "arc: 8; padding: 5,8,5,8; borderColor: #CBD5E1; background: #FFFFFF;");
     }
 
     public static void styleTable(JTable table) {
-        table.setFont(new Font(FONT_FAMILY, Font.PLAIN, 12));
-        table.setRowHeight(26);
-        table.setGridColor(BORDER);
-        table.setSelectionBackground(PRIMARY);
-        table.setSelectionForeground(Color.WHITE);
-
-        JTableHeader header = table.getTableHeader();
-        header.setFont(new Font(FONT_FAMILY, Font.BOLD, 12));
-        header.setBackground(TABLE_HEADER_BG);
-        header.setForeground(TEXT);
-        header.setPreferredSize(new Dimension(header.getPreferredSize().width, 28));
-
-        DefaultTableCellRenderer renderer = new DefaultTableCellRenderer();
-        renderer.setFont(new Font(FONT_FAMILY, Font.PLAIN, 12));
-        table.setDefaultRenderer(Object.class, renderer);
+        ModernTable.apply(table);
     }
 
     public static void styleScrollPane(JScrollPane scroll) {
-        scroll.setBorder(new LineBorder(BORDER, 1));
+        scroll.setBorder(new LineBorder(AppTheme.BORDER, 1));
+        scroll.getViewport().setBackground(AppTheme.SURFACE);
     }
 
     public static void styleTabbedPane(JTabbedPane tabs) {
-        tabs.setFont(new Font(FONT_FAMILY, Font.PLAIN, 13));
+        tabs.setFont(AppTheme.FONT_BODY_BOLD);
+        tabs.putClientProperty(FlatClientProperties.TABBED_PANE_TAB_TYPE,
+                FlatClientProperties.TABBED_PANE_TAB_TYPE_UNDERLINED);
     }
 
     public static void styleTitleLabel(JLabel label) {
-        label.setFont(new Font(FONT_FAMILY, Font.BOLD, 18));
-        label.setForeground(TEXT);
+        label.setFont(AppTheme.FONT_PAGE_TITLE);
+        label.setForeground(AppTheme.TEXT_PRIMARY);
     }
 
     public static void styleSectionHeader(JLabel label) {
-        label.setFont(new Font(FONT_FAMILY, Font.BOLD, 14));
-        label.setForeground(PRIMARY);
+        label.setFont(AppTheme.FONT_SECTION);
+        label.setForeground(AppTheme.TEXT_PRIMARY);
     }
 
     public static void styleSmallSecondaryButton(AbstractButton btn) {
-        btn.setBackground(SECONDARY);
-        btn.setForeground(Color.WHITE);
-        btn.setContentAreaFilled(false);
-        btn.setFocusPainted(false);
-        btn.setBorderPainted(false);
-        btn.setOpaque(false);
-        btn.setFont(new Font(FONT_FAMILY, Font.PLAIN, 11));
-        btn.setPreferredSize(new Dimension(60, 26));
-        btn.setMinimumSize(new Dimension(60, 26));
-        btn.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+        if (btn instanceof JButton) {
+            UiButtons.applySecondary((JButton) btn);
+        }
     }
 }

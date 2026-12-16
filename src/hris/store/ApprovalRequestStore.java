@@ -42,10 +42,16 @@ public class ApprovalRequestStore {
     }
 
     public ApprovalRequestStore(AttendanceStore attendanceStore, LeaveStore leaveStore, OvertimeStore overtimeStore) {
+        this(attendanceStore, leaveStore, overtimeStore, false);
+    }
+
+    protected ApprovalRequestStore(AttendanceStore attendanceStore, LeaveStore leaveStore, OvertimeStore overtimeStore, boolean skipBackfill) {
         this.attendanceStore = attendanceStore;
         this.leaveStore = leaveStore;
         this.overtimeStore = overtimeStore;
-        backfillAttendanceCorrections();
+        if (!skipBackfill) {
+            backfillAttendanceCorrections();
+        }
     }
 
     ApprovalRequestStore(boolean skipBackfill) {

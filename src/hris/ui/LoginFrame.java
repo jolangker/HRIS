@@ -1,229 +1,235 @@
 package hris.ui;
 
+import com.formdev.flatlaf.FlatClientProperties;
 import hris.HRISDashboard;
 import hris.auth.AuthService;
 import hris.model.Staff;
 import hris.store.StaffStore;
-import java.awt.BorderLayout;
-import java.awt.Color;
-import javax.swing.GroupLayout;
-import javax.swing.JPanel;
+import hris.ui.components.AsyncRunner;
+import hris.ui.components.CardPanel;
+import hris.ui.components.Icons;
+import hris.ui.components.InlineBanner;
+import hris.ui.components.UiButtons;
+import java.awt.*;
+import java.util.prefs.Preferences;
+import javax.swing.*;
+import javax.swing.border.EmptyBorder;
+import javax.swing.event.DocumentEvent;
+import javax.swing.event.DocumentListener;
 
-public class LoginFrame extends javax.swing.JFrame {
+/**
+ * Swiss Daylight Login screen for DeskHR.
+ */
+public class LoginFrame extends JFrame {
 
-    private static final java.util.logging.Logger logger = java.util.logging.Logger.getLogger(LoginFrame.class.getName());
+    private static final String PREF_KEY_EMAIL = "remembered_email";
+
+    private final Preferences prefs = Preferences.userNodeForPackage(LoginFrame.class);
+
+    private JTextField emailField;
+    private JPasswordField passwordField;
+    private JCheckBox rememberCheckBox;
+    private JButton loginButton;
+    private InlineBanner errorBanner;
 
     public LoginFrame() {
-        initComponents();
-        postInit();
+        AppTheme.install();
+        buildUi();
+        loadRememberedEmail();
     }
 
-    private void postInit() {
-        setTitle("DeskHR - Login");
-        setResizable(false);
-
-        getContentPane().removeAll();
-
-        JPanel root = new JPanel(new BorderLayout());
-        root.setBackground(new Color(241, 245, 249));
-
-        RoundedPanel card = new RoundedPanel(20, 4);
-        card.setBackground(Color.WHITE);
-
-        GroupLayout gl = new GroupLayout(card);
-        card.setLayout(gl);
-
-        gl.setHorizontalGroup(
-            gl.createSequentialGroup()
-                .addGap(40)
-                .addGroup(gl.createParallelGroup(GroupLayout.Alignment.LEADING)
-                    .addComponent(jLabelTitle)
-                    .addComponent(jLabelSubtitle)
-                    .addComponent(jLabelEmail)
-                    .addComponent(jTextFieldEmail, GroupLayout.PREFERRED_SIZE, 280, GroupLayout.PREFERRED_SIZE)
-                    .addComponent(jLabelPassword)
-                    .addComponent(jPasswordField, GroupLayout.PREFERRED_SIZE, 280, GroupLayout.PREFERRED_SIZE)
-                    .addComponent(jCheckBoxRemember)
-                    .addComponent(jButtonLogin, GroupLayout.DEFAULT_SIZE, 280, Short.MAX_VALUE))
-                .addGap(40)
-        );
-
-        gl.setVerticalGroup(
-            gl.createSequentialGroup()
-                .addGap(40)
-                .addComponent(jLabelTitle)
-                .addGap(4)
-                .addComponent(jLabelSubtitle)
-                .addGap(25)
-                .addComponent(jLabelEmail)
-                .addGap(4)
-                .addComponent(jTextFieldEmail, GroupLayout.PREFERRED_SIZE, GroupLayout.DEFAULT_SIZE, GroupLayout.PREFERRED_SIZE)
-                .addGap(16)
-                .addComponent(jLabelPassword)
-                .addGap(4)
-                .addComponent(jPasswordField, GroupLayout.PREFERRED_SIZE, GroupLayout.DEFAULT_SIZE, GroupLayout.PREFERRED_SIZE)
-                .addGap(12)
-                .addComponent(jCheckBoxRemember)
-                .addGap(20)
-                .addComponent(jButtonLogin, GroupLayout.PREFERRED_SIZE, 36, GroupLayout.PREFERRED_SIZE)
-                .addGap(40)
-        );
-
-        root.add(card, BorderLayout.CENTER);
-        setContentPane(root);
-
-        setSize(400, 520);
+    private void buildUi() {
+        setTitle("DeskHR — Sign In");
+        setDefaultCloseOperation(WindowConstants.EXIT_ON_CLOSE);
+        setSize(480, 560);
+        setMinimumSize(new Dimension(440, 520));
         setLocationRelativeTo(null);
 
-        getRootPane().setDefaultButton(jButtonLogin);
+        JPanel root = new JPanel(new GridBagLayout());
+        root.setBackground(AppTheme.CANVAS);
+        root.setBorder(new EmptyBorder(24, 24, 24, 24));
 
-        AppStyles.stylePrimaryButton(jButtonLogin);
-        AppStyles.styleTextField(jTextFieldEmail);
-        AppStyles.stylePasswordField(jPasswordField);
+        CardPanel card = new CardPanel();
+        card.setLayout(new BoxLayout(card, BoxLayout.Y_AXIS));
+        card.withPadding(36, 36, 32, 36);
+        card.setPreferredSize(new Dimension(388, 456));
 
-        jButtonLogin.addActionListener(e -> doLogin());
+        // Brand mark + Title (zero left indent so it aligns cleanly with fields)
+        JPanel brandRow = new JPanel();
+        brandRow.setLayout(new BoxLayout(brandRow, BoxLayout.X_AXIS));
+        brandRow.setOpaque(false);
+        brandRow.setAlignmentX(Component.LEFT_ALIGNMENT);
+        brandRow.setMaximumSize(new Dimension(Integer.MAX_VALUE, 40));
 
-        jPasswordField.addActionListener(e -> doLogin());
-        jTextFieldEmail.addActionListener(e -> jPasswordField.requestFocus());
+        JLabel logoIcon = new JLabel(Icons.brand(34));
+        JLabel brandName = new JLabel("DeskHR");
+        brandName.setFont(AppTheme.sansBold(23f));
+        brandName.setForeground(AppTheme.TEXT_PRIMARY);
+        brandRow.add(logoIcon);
+        brandRow.add(Box.createHorizontalStrut(10));
+        brandRow.add(brandName);
+        card.add(brandRow);
+
+        card.add(Box.createVerticalStrut(8));
+
+        JLabel subtitle = new JLabel("Sign in to your HR workspace");
+        subtitle.setFont(AppTheme.FONT_BODY);
+        subtitle.setForeground(AppTheme.TEXT_SECONDARY);
+        subtitle.setAlignmentX(Component.LEFT_ALIGNMENT);
+        subtitle.setMaximumSize(new Dimension(Integer.MAX_VALUE, 24));
+        card.add(subtitle);
+
+        card.add(Box.createVerticalStrut(20));
+
+        // Inline error banner
+        errorBanner = new InlineBanner();
+        errorBanner.setAlignmentX(Component.LEFT_ALIGNMENT);
+        errorBanner.setMaximumSize(new Dimension(Integer.MAX_VALUE, 48));
+        card.add(errorBanner);
+        card.add(Box.createVerticalStrut(12));
+
+        // Email field
+        JLabel emailLabel = createFieldLabel("Work Email");
+        card.add(emailLabel);
+        card.add(Box.createVerticalStrut(6));
+
+        emailField = new JTextField();
+        AppStyles.styleTextField(emailField);
+        emailField.putClientProperty(FlatClientProperties.PLACEHOLDER_TEXT, "name@company.com");
+        emailField.setAlignmentX(Component.LEFT_ALIGNMENT);
+        emailField.setMaximumSize(new Dimension(Integer.MAX_VALUE, 38));
+        emailField.setPreferredSize(new Dimension(316, 38));
+        card.add(emailField);
+
+        card.add(Box.createVerticalStrut(16));
+
+        // Password field
+        JLabel passwordLabel = createFieldLabel("Password");
+        card.add(passwordLabel);
+        card.add(Box.createVerticalStrut(6));
+
+        passwordField = new JPasswordField();
+        AppStyles.stylePasswordField(passwordField);
+        passwordField.putClientProperty(FlatClientProperties.PLACEHOLDER_TEXT, "Enter your password");
+        passwordField.setAlignmentX(Component.LEFT_ALIGNMENT);
+        passwordField.setMaximumSize(new Dimension(Integer.MAX_VALUE, 38));
+        passwordField.setPreferredSize(new Dimension(316, 38));
+        card.add(passwordField);
+
+        card.add(Box.createVerticalStrut(12));
+
+        // Remember email checkbox
+        rememberCheckBox = new JCheckBox("Remember my email");
+        rememberCheckBox.setFont(AppTheme.FONT_SMALL);
+        rememberCheckBox.setForeground(AppTheme.TEXT_SECONDARY);
+        rememberCheckBox.setOpaque(false);
+        rememberCheckBox.setAlignmentX(Component.LEFT_ALIGNMENT);
+        card.add(rememberCheckBox);
+
+        card.add(Box.createVerticalStrut(22));
+
+        // Submit button
+        loginButton = UiButtons.primary("Sign In");
+        loginButton.setAlignmentX(Component.LEFT_ALIGNMENT);
+        loginButton.setMaximumSize(new Dimension(Integer.MAX_VALUE, 40));
+        loginButton.setPreferredSize(new Dimension(316, 40));
+        card.add(loginButton);
+
+        card.add(Box.createVerticalGlue());
+        card.add(Box.createVerticalStrut(16));
+
+        JLabel footerHint = new JLabel("DeskHR · Human Resource Information System");
+        footerHint.setFont(AppTheme.FONT_SMALL);
+        footerHint.setForeground(AppTheme.TEXT_MUTED);
+        footerHint.setAlignmentX(Component.LEFT_ALIGNMENT);
+        card.add(footerHint);
+
+        root.add(card);
+        setContentPane(root);
+        getRootPane().setDefaultButton(loginButton);
+
+        // Clear inline error when user edits input
+        DocumentListener clearOnEdit = new DocumentListener() {
+            @Override public void insertUpdate(DocumentEvent e) { errorBanner.clear(); }
+            @Override public void removeUpdate(DocumentEvent e) { errorBanner.clear(); }
+            @Override public void changedUpdate(DocumentEvent e) { errorBanner.clear(); }
+        };
+        emailField.getDocument().addDocumentListener(clearOnEdit);
+        passwordField.getDocument().addDocumentListener(clearOnEdit);
+
+        emailField.addActionListener(e -> passwordField.requestFocusInWindow());
+        passwordField.addActionListener(e -> doLogin());
+        loginButton.addActionListener(e -> doLogin());
+    }
+
+    private JLabel createFieldLabel(String text) {
+        JLabel label = new JLabel(text);
+        label.setFont(AppTheme.FONT_SMALL_BOLD);
+        label.setForeground(AppTheme.TEXT_PRIMARY);
+        label.setAlignmentX(Component.LEFT_ALIGNMENT);
+        return label;
+    }
+
+    private void loadRememberedEmail() {
+        String saved = prefs.get(PREF_KEY_EMAIL, "");
+        if (!saved.isEmpty()) {
+            emailField.setText(saved);
+            rememberCheckBox.setSelected(true);
+            SwingUtilities.invokeLater(() -> passwordField.requestFocusInWindow());
+        }
     }
 
     private void doLogin() {
-        String email = jTextFieldEmail.getText().trim();
-        String password = new String(jPasswordField.getPassword()).trim();
+        String email = emailField.getText().trim();
+        String password = new String(passwordField.getPassword()).trim();
 
         if (email.isEmpty() || password.isEmpty()) {
-            javax.swing.JOptionPane.showMessageDialog(this,
-                    "Please enter both email and password.",
-                    "Login Error", javax.swing.JOptionPane.ERROR_MESSAGE);
-            return;
-        }
-
-        StaffStore store = new StaffStore();
-        AuthService authService = new AuthService(store);
-        Staff staff = authService.login(email, password);
-
-        if (staff == null) {
-            javax.swing.JOptionPane.showMessageDialog(this,
-                    "Invalid email or password.",
-                    "Login Error", javax.swing.JOptionPane.ERROR_MESSAGE);
-            jPasswordField.setText("");
-            return;
-        }
-
-        dispose();
-        new HRISDashboard(staff).setVisible(true);
-    }
-
-    @SuppressWarnings("unchecked")
-    // <editor-fold defaultstate="collapsed" desc="Generated Code">//GEN-BEGIN:initComponents
-    private void initComponents() {
-
-        jLabelTitle = new javax.swing.JLabel();
-        jLabelSubtitle = new javax.swing.JLabel();
-        jLabelEmail = new javax.swing.JLabel();
-        jTextFieldEmail = new javax.swing.JTextField();
-        jLabelPassword = new javax.swing.JLabel();
-        jPasswordField = new javax.swing.JPasswordField();
-        jCheckBoxRemember = new javax.swing.JCheckBox();
-        jButtonLogin = new javax.swing.JButton();
-
-        setDefaultCloseOperation(javax.swing.WindowConstants.EXIT_ON_CLOSE);
-
-        jLabelTitle.setFont(new java.awt.Font("Segoe UI", java.awt.Font.BOLD, 28));
-        jLabelTitle.setForeground(new java.awt.Color(59, 130, 246));
-        jLabelTitle.setHorizontalAlignment(javax.swing.SwingConstants.CENTER);
-        jLabelTitle.setText("DeskHR");
-
-        jLabelSubtitle.setFont(new java.awt.Font("Segoe UI", java.awt.Font.PLAIN, 13));
-        jLabelSubtitle.setForeground(new java.awt.Color(107, 114, 128));
-        jLabelSubtitle.setHorizontalAlignment(javax.swing.SwingConstants.CENTER);
-        jLabelSubtitle.setText("Human Resource Information System");
-
-        jLabelEmail.setFont(new java.awt.Font("Segoe UI", java.awt.Font.PLAIN, 12));
-        jLabelEmail.setForeground(new java.awt.Color(31, 41, 55));
-        jLabelEmail.setText("Email");
-
-        jTextFieldEmail.setFont(new java.awt.Font("Segoe UI", java.awt.Font.PLAIN, 13));
-        jTextFieldEmail.setColumns(25);
-
-        jLabelPassword.setFont(new java.awt.Font("Segoe UI", java.awt.Font.PLAIN, 12));
-        jLabelPassword.setForeground(new java.awt.Color(31, 41, 55));
-        jLabelPassword.setText("Password");
-
-        jPasswordField.setFont(new java.awt.Font("Segoe UI", java.awt.Font.PLAIN, 13));
-        jPasswordField.setColumns(25);
-
-        jCheckBoxRemember.setFont(new java.awt.Font("Segoe UI", java.awt.Font.PLAIN, 12));
-        jCheckBoxRemember.setText("Remember me");
-
-        jButtonLogin.setFont(new java.awt.Font("Segoe UI", java.awt.Font.BOLD, 14));
-        jButtonLogin.setText("Login");
-
-        javax.swing.GroupLayout layout = new javax.swing.GroupLayout(getContentPane());
-        getContentPane().setLayout(layout);
-        layout.setHorizontalGroup(
-            layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
-            .addGroup(layout.createSequentialGroup()
-                .addContainerGap(javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE)
-                .addGroup(layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
-                    .addComponent(jLabelTitle)
-                    .addComponent(jLabelSubtitle)
-                    .addComponent(jLabelEmail)
-                    .addComponent(jTextFieldEmail, javax.swing.GroupLayout.PREFERRED_SIZE, 280, javax.swing.GroupLayout.PREFERRED_SIZE)
-                    .addComponent(jLabelPassword)
-                    .addComponent(jPasswordField, javax.swing.GroupLayout.PREFERRED_SIZE, 280, javax.swing.GroupLayout.PREFERRED_SIZE)
-                    .addComponent(jCheckBoxRemember)
-                    .addComponent(jButtonLogin))
-                .addContainerGap(javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE))
-        );
-        layout.setVerticalGroup(
-            layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
-            .addGroup(layout.createSequentialGroup()
-                .addContainerGap(javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE)
-                .addComponent(jLabelTitle)
-                .addGap(4, 4, 4)
-                .addComponent(jLabelSubtitle)
-                .addGap(25, 25, 25)
-                .addComponent(jLabelEmail)
-                .addGap(4, 4, 4)
-                .addComponent(jTextFieldEmail, javax.swing.GroupLayout.PREFERRED_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.PREFERRED_SIZE)
-                .addGap(16, 16, 16)
-                .addComponent(jLabelPassword)
-                .addGap(4, 4, 4)
-                .addComponent(jPasswordField, javax.swing.GroupLayout.PREFERRED_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.PREFERRED_SIZE)
-                .addGap(12, 12, 12)
-                .addComponent(jCheckBoxRemember)
-                .addGap(20, 20, 20)
-                .addComponent(jButtonLogin)
-                .addContainerGap(javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE))
-        );
-
-        pack();
-    }// </editor-fold>//GEN-END:initComponents
-
-    public static void main(String args[]) {
-        try {
-            for (javax.swing.UIManager.LookAndFeelInfo info : javax.swing.UIManager.getInstalledLookAndFeels()) {
-                if ("Nimbus".equals(info.getName())) {
-                    javax.swing.UIManager.setLookAndFeel(info.getClassName());
-                    break;
-                }
+            errorBanner.showError("Please enter both your email and password.");
+            if (email.isEmpty()) {
+                emailField.requestFocusInWindow();
+            } else {
+                passwordField.requestFocusInWindow();
             }
-        } catch (ReflectiveOperationException | javax.swing.UnsupportedLookAndFeelException ex) {
-            logger.log(java.util.logging.Level.SEVERE, null, ex);
+            return;
         }
 
-        java.awt.EventQueue.invokeLater(() -> new LoginFrame().setVisible(true));
+        errorBanner.clear();
+        setBusy(true);
+
+        AsyncRunner.run(() -> {
+            StaffStore store = new StaffStore();
+            AuthService authService = new AuthService(store);
+            return authService.login(email, password);
+        }, staff -> {
+            setBusy(false);
+            if (staff == null) {
+                errorBanner.showError("Invalid email or password. Please try again.");
+                passwordField.setText("");
+                passwordField.requestFocusInWindow();
+                return;
+            }
+            if (rememberCheckBox.isSelected()) {
+                prefs.put(PREF_KEY_EMAIL, email);
+            } else {
+                prefs.remove(PREF_KEY_EMAIL);
+            }
+            dispose();
+            new HRISDashboard(staff).setVisible(true);
+        }, err -> {
+            setBusy(false);
+            errorBanner.showError("Unable to connect to database: " + (err.getMessage() != null ? err.getMessage() : "Connection failed"));
+        });
     }
 
-    // Variables declaration - do not modify//GEN-BEGIN:variables
-    private javax.swing.JButton jButtonLogin;
-    private javax.swing.JCheckBox jCheckBoxRemember;
-    private javax.swing.JLabel jLabelEmail;
-    private javax.swing.JLabel jLabelPassword;
-    private javax.swing.JLabel jLabelSubtitle;
-    private javax.swing.JLabel jLabelTitle;
-    private javax.swing.JPasswordField jPasswordField;
-    private javax.swing.JTextField jTextFieldEmail;
-    // End of variables declaration//GEN-END:variables
+    private void setBusy(boolean busy) {
+        loginButton.setEnabled(!busy);
+        loginButton.setText(busy ? "Signing in..." : "Sign In");
+        emailField.setEnabled(!busy);
+        passwordField.setEnabled(!busy);
+    }
+
+    public static void main(String[] args) {
+        AppTheme.install();
+        EventQueue.invokeLater(() -> new LoginFrame().setVisible(true));
+    }
 }

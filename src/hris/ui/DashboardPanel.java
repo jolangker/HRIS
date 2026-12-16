@@ -9,26 +9,26 @@ import hris.store.AttendanceStore;
 import hris.store.LeaveStore;
 import hris.store.OvertimeStore;
 import hris.store.StaffStore;
-
-import javax.swing.*;
-import javax.swing.border.AbstractBorder;
-import javax.swing.border.CompoundBorder;
-import javax.swing.border.EmptyBorder;
-import javax.swing.border.LineBorder;
-import javax.swing.table.DefaultTableCellRenderer;
-import javax.swing.table.DefaultTableModel;
-import javax.swing.table.JTableHeader;
+import hris.ui.components.CardPanel;
+import hris.ui.components.Icons;
+import hris.ui.components.ModernTable;
+import hris.ui.components.StatusBadge;
+import hris.ui.components.UiButtons;
 import java.awt.*;
 import java.awt.event.ComponentAdapter;
 import java.awt.event.ComponentEvent;
 import java.time.LocalDate;
 import java.util.List;
+import javax.swing.*;
+import javax.swing.border.EmptyBorder;
+import javax.swing.table.DefaultTableModel;
 
-public class DashboardPanel extends javax.swing.JPanel {
-
-    private static final Color CARD_BORDER = new Color(229, 231, 235);
-    private static final Color TABLE_ALT_ROW = new Color(249, 250, 251);
-    private static final Color SECTION_LINE = new Color(229, 231, 235);
+/**
+ * Swiss Daylight Dashboard for DeskHR (Admin & Staff views).
+ * Matches the approved Swiss Daylight target: 4 flat KPI cards, inline Pending Approvals
+ * summary strip with direct navigation, and full-width Today's Attendance Activity table.
+ */
+public class DashboardPanel extends JPanel {
 
     private final StaffStore staffStore;
     private final AttendanceStore attendanceStore;
@@ -37,12 +37,20 @@ public class DashboardPanel extends javax.swing.JPanel {
     private final ApprovalRequestStore approvalRequestStore;
     private final Staff currentUser;
     private final boolean isAdmin;
+    private final Runnable onOpenApprovals;
 
-    private JPanel scrollContent;
+    private final JPanel scrollContent = new JPanel();
 
     public DashboardPanel(StaffStore staffStore, AttendanceStore attendanceStore,
                           LeaveStore leaveStore, OvertimeStore overtimeStore,
                           ApprovalRequestStore approvalRequestStore, Staff currentUser) {
+        this(staffStore, attendanceStore, leaveStore, overtimeStore, approvalRequestStore, currentUser, null);
+    }
+
+    public DashboardPanel(StaffStore staffStore, AttendanceStore attendanceStore,
+                          LeaveStore leaveStore, OvertimeStore overtimeStore,
+                          ApprovalRequestStore approvalRequestStore, Staff currentUser,
+                          Runnable onOpenApprovals) {
         this.staffStore = staffStore;
         this.attendanceStore = attendanceStore;
         this.leaveStore = leaveStore;
@@ -50,22 +58,27 @@ public class DashboardPanel extends javax.swing.JPanel {
         this.approvalRequestStore = approvalRequestStore;
         this.currentUser = currentUser;
         this.isAdmin = "Admin".equals(currentUser.getRole());
-        initComponents();
-        postInit();
+        this.onOpenApprovals = onOpenApprovals;
+
+        buildUi();
+        refreshDashboard();
     }
 
-    private void postInit() {
-        AppStyles.styleTitleLabel(jLabelTitle);
+    private void buildUi() {
+        setLayout(new BorderLayout());
+        setBackground(AppTheme.CANVAS);
 
-        scrollContent = new JPanel();
         scrollContent.setLayout(new BoxLayout(scrollContent, BoxLayout.Y_AXIS));
-        scrollContent.setBorder(new EmptyBorder(8, 16, 16, 16));
+        scrollContent.setBackground(AppTheme.CANVAS);
+        scrollContent.setBorder(new EmptyBorder(20, 24, 24, 24));
 
-        jScrollPane1.setViewportView(scrollContent);
-        jScrollPane1.setBorder(null);
-        jScrollPane1.getVerticalScrollBar().setUnitIncrement(16);
-
-        refreshDashboard();
+        JScrollPane scrollPane = new JScrollPane(scrollContent);
+        scrollPane.setBorder(BorderFactory.createEmptyBorder());
+        scrollPane.getViewport().setBackground(AppTheme.CANVAS);
+        scrollPane.setBackground(AppTheme.CANVAS);
+        scrollPane.getVerticalScrollBar().setUnitIncrement(16);
+        scrollPane.setHorizontalScrollBarPolicy(ScrollPaneConstants.HORIZONTAL_SCROLLBAR_NEVER);
+        add(scrollPane, BorderLayout.CENTER);
 
         addComponentListener(new ComponentAdapter() {
             @Override
@@ -77,53 +90,94 @@ public class DashboardPanel extends javax.swing.JPanel {
 
     public void refreshDashboard() {
         scrollContent.removeAll();
-
         if (isAdmin) {
             buildAdminSection();
         } else {
             buildStaffSection();
         }
-
         scrollContent.revalidate();
         scrollContent.repaint();
     }
 
     private void buildAdminSection() {
-        JPanel cardArea = new JPanel();
-        cardArea.setLayout(new BoxLayout(cardArea, BoxLayout.Y_AXIS));
-        cardArea.setOpaque(false);
-        cardArea.setBorder(new EmptyBorder(8, 0, 16, 0));
+        // Row 1: 4 Equal-Width Flat KPI Cards
+        JPanel kpiRow = new JPanel(new GridLayout(1, 4, 16, 0));
+        kpiRow.setOpaque(false);
+        kpiRow.setAlignmentX(Component.LEFT_ALIGNMENT);
+        kpiRow.setMaximumSize(new Dimension(Integer.MAX_VALUE, 108));
 
-        JPanel row1 = new JPanel(new GridLayout(1, 4, 12, 12));
-        row1.setOpaque(false);
-        addCard(row1, "Active Employees", safeInt(() -> staffStore.countActive()), AppStyles.PRIMARY);
-        addCard(row1, "Present Today", safeInt(() -> attendanceStore.countTodayByStatus("Present")), AppStyles.SUCCESS);
-        addCard(row1, "Late Today", safeInt(() -> attendanceStore.countTodayByStatus("Late")), AppStyles.WARNING);
-        addCard(row1, "On Leave Today", safeInt(() -> attendanceStore.countTodayByStatus("Leave")), AppStyles.INFO);
-        cardArea.add(row1);
-        cardArea.add(Box.createVerticalStrut(12));
+        kpiRow.add(createKpiCard("Active Employees", String.valueOf(safeInt(staffStore::countActive)),
+                Icons.get("staff", 15, AppTheme.TEXT_SECONDARY), null));
+        kpiRow.add(createKpiCard("Present Today", String.valueOf(safeInt(() -> attendanceStore.countTodayByStatus("Present"))),
+                null, AppTheme.SUCCESS));
+        kpiRow.add(createKpiCard("Late Today", String.valueOf(safeInt(() -> attendanceStore.countTodayByStatus("Late"))),
+                null, AppTheme.WARNING));
+        kpiRow.add(createKpiCard("On Leave Today", String.valueOf(safeInt(() -> attendanceStore.countTodayByStatus("Leave"))),
+                null, AppTheme.INFO_DOT));
 
-        JPanel row2 = new JPanel(new GridLayout(1, 3, 12, 12));
-        row2.setOpaque(false);
-        addCard(row2, "Pending Approvals", safeInt(() -> approvalRequestStore.countPendingForUser(currentUser)), AppStyles.DANGER);
-        addCard(row2, "Pending Leave", safeInt(() -> leaveStore.countPending()), AppStyles.SECONDARY);
-        addCard(row2, "Pending Overtime", safeInt(() -> overtimeStore.countPending()), AppStyles.SECONDARY);
-        cardArea.add(row2);
+        scrollContent.add(kpiRow);
+        scrollContent.add(Box.createVerticalStrut(16));
 
-        scrollContent.add(cardArea);
+        // Row 2: Pending Approvals Summary Strip
+        int pendingTotal = safeInt(() -> approvalRequestStore.countPendingForUser(currentUser));
+        int pendingLeave = safeInt(leaveStore::countPending);
+        int pendingOvertime = safeInt(overtimeStore::countPending);
 
-        addSection(scrollContent, "Today's Attendance Activity");
+        CardPanel pendingStrip = new CardPanel(new BorderLayout(12, 0)).withPadding(12, 20, 12, 16);
+        pendingStrip.setAlignmentX(Component.LEFT_ALIGNMENT);
+        pendingStrip.setMaximumSize(new Dimension(Integer.MAX_VALUE, 56));
 
+        JPanel stripLeft = new JPanel(new FlowLayout(FlowLayout.LEFT, 10, 4));
+        stripLeft.setOpaque(false);
+
+        JLabel pendingLbl = new JLabel("Pending Approvals: " + pendingTotal);
+        pendingLbl.setFont(AppTheme.FONT_SUBSECTION);
+        pendingLbl.setForeground(AppTheme.TEXT_PRIMARY);
+        pendingLbl.setBorder(new EmptyBorder(0, 0, 0, 6));
+        stripLeft.add(pendingLbl);
+
+        stripLeft.add(StatusBadge.softInfo(pendingLeave + " Leave"));
+        stripLeft.add(StatusBadge.softWarning(pendingOvertime + " Overtime"));
+
+        pendingStrip.add(stripLeft, BorderLayout.WEST);
+
+        JButton reviewBtn = UiButtons.link("Review Approvals", Icons.get("arrow-right", 14, AppTheme.ACCENT));
+        reviewBtn.setHorizontalTextPosition(SwingConstants.LEADING);
+        reviewBtn.addActionListener(e -> {
+            if (onOpenApprovals != null) {
+                onOpenApprovals.run();
+            }
+        });
+        pendingStrip.add(reviewBtn, BorderLayout.EAST);
+
+        scrollContent.add(pendingStrip);
+        scrollContent.add(Box.createVerticalStrut(16));
+
+        // Row 3: Today's Attendance Activity Table Card
         List<Attendance> records;
         try {
             records = attendanceStore.getRecentToday(10);
         } catch (Exception e) {
             records = List.of();
-            System.err.println("Error fetching today's attendance: " + e.getMessage());
         }
 
+        CardPanel tableCard = new CardPanel(new BorderLayout());
+        tableCard.setAlignmentX(Component.LEFT_ALIGNMENT);
+
+        JPanel cardHeader = new JPanel(new BorderLayout());
+        cardHeader.setOpaque(false);
+        cardHeader.setBorder(new EmptyBorder(16, 20, 14, 20));
+        JLabel tableTitle = new JLabel("Today's Attendance Activity");
+        tableTitle.setFont(AppTheme.FONT_SECTION);
+        tableTitle.setForeground(AppTheme.TEXT_PRIMARY);
+        cardHeader.add(tableTitle, BorderLayout.WEST);
+        tableCard.add(cardHeader, BorderLayout.NORTH);
+
         if (records.isEmpty()) {
-            addEmpty(scrollContent, "No attendance records for today.");
+            tableCard.add(ModernTable.createEmptyState(
+                    "attendance",
+                    "No attendance records yet today",
+                    "Employee check-ins will appear here automatically once staff clock in."), BorderLayout.CENTER);
         } else {
             String[] cols = {"NIP", "Name", "Clock In", "Clock Out", "Status"};
             Object[][] data = new Object[records.size()][5];
@@ -131,73 +185,99 @@ public class DashboardPanel extends javax.swing.JPanel {
                 Attendance a = records.get(i);
                 data[i][0] = a.getNip();
                 data[i][1] = a.getStaffFullName() != null ? a.getStaffFullName() : "";
-                data[i][2] = a.getClockIn() != null ? a.getClockIn() : "\u2014";
-                data[i][3] = a.getClockOut() != null ? a.getClockOut() : "\u2014";
+                data[i][2] = (a.getClockIn() != null && !a.getClockIn().isEmpty()) ? a.getClockIn() : "\u2014";
+                data[i][3] = (a.getClockOut() != null && !a.getClockOut().isEmpty()) ? a.getClockOut() : "\u2014";
                 data[i][4] = a.getStatus() != null ? a.getStatus() : "";
             }
-            addTable(scrollContent, cols, data);
+            JTable table = buildActivityTable(cols, data, new int[]{0, 2, 3}, 4);
+            JScrollPane sp = ModernTable.wrapInScrollPane(table);
+            int prefH = Math.min(Math.max(records.size() * 42 + 42, 180), 340);
+            sp.setPreferredSize(new Dimension(0, prefH));
+            tableCard.add(sp, BorderLayout.CENTER);
         }
+
+        scrollContent.add(tableCard);
     }
 
     private void buildStaffSection() {
-        JPanel cardArea = new JPanel();
-        cardArea.setLayout(new BoxLayout(cardArea, BoxLayout.Y_AXIS));
-        cardArea.setOpaque(false);
-        cardArea.setBorder(new EmptyBorder(8, 0, 16, 0));
-
         Attendance today = null;
         try {
             today = attendanceStore.getTodayRecord(currentUser.getNip());
-        } catch (Exception e) {
-            System.err.println("Error fetching today attendance: " + e.getMessage());
-        }
+        } catch (Exception ignored) {}
 
-        String statusVal = (today != null && today.getStatus() != null && !today.getStatus().isEmpty()) ? today.getStatus() : "Not Recorded";
-        String clockInVal = (today != null && today.getClockIn() != null && !today.getClockIn().isEmpty()) ? today.getClockIn() : "\u2014";
-        String clockOutVal = (today != null && today.getClockOut() != null && !today.getClockOut().isEmpty()) ? today.getClockOut() : "\u2014";
-
-        JPanel row1 = new JPanel(new GridLayout(1, 3, 12, 12));
-        row1.setOpaque(false);
-        addCard(row1, "Today's Status", statusVal, AppStyles.PRIMARY);
-        addCard(row1, "Clock In", clockInVal, AppStyles.SUCCESS);
-        addCard(row1, "Clock Out", clockOutVal, AppStyles.DANGER);
-        cardArea.add(row1);
-        cardArea.add(Box.createVerticalStrut(12));
+        String statusVal = (today != null && today.getStatus() != null && !today.getStatus().isEmpty())
+                ? StatusBadge.formatLabel(today.getStatus()) : "Not Recorded";
+        String clockInVal = (today != null && today.getClockIn() != null && !today.getClockIn().isEmpty())
+                ? today.getClockIn() : "\u2014";
+        String clockOutVal = (today != null && today.getClockOut() != null && !today.getClockOut().isEmpty())
+                ? today.getClockOut() : "\u2014";
 
         String leaveBalance = safeString(() -> {
             int year = LocalDate.now().getYear();
             var balances = leaveStore.getBalancesForNip(currentUser.getNip(), year);
             for (var b : balances) {
                 if ("Annual".equals(b.getLeaveType())) {
-                    return String.valueOf((int) b.getRemainingDays());
+                    return (int) b.getRemainingDays() + " days";
                 }
             }
-            return "12";
+            return "12 days";
         });
 
-        JPanel row2 = new JPanel(new GridLayout(1, 2, 12, 12));
-        row2.setOpaque(false);
-        addCard(row2, "Annual Leave Balance", leaveBalance, AppStyles.INFO);
-        addCard(row2, "My Pending Requests", safeInt(() -> approvalRequestStore.countPendingForUser(currentUser)), AppStyles.WARNING);
-        cardArea.add(row2);
+        // Row 1: 4 Equal KPI Cards
+        JPanel kpiRow = new JPanel(new GridLayout(1, 4, 16, 0));
+        kpiRow.setOpaque(false);
+        kpiRow.setAlignmentX(Component.LEFT_ALIGNMENT);
+        kpiRow.setMaximumSize(new Dimension(Integer.MAX_VALUE, 108));
 
-        scrollContent.add(cardArea);
+        kpiRow.add(createKpiCard("Today's Status", statusVal, null,
+                "Present".equalsIgnoreCase(statusVal) ? AppTheme.SUCCESS : AppTheme.ACCENT));
+        kpiRow.add(createKpiCard("Clock In", clockInVal, Icons.get("clock-in", 14, AppTheme.TEXT_SECONDARY), null));
+        kpiRow.add(createKpiCard("Clock Out", clockOutVal, Icons.get("clock-out", 14, AppTheme.TEXT_SECONDARY), null));
+        kpiRow.add(createKpiCard("Annual Leave Balance", leaveBalance, Icons.get("leave", 14, AppTheme.TEXT_SECONDARY), null));
 
-        addSection(scrollContent, "My Latest Requests");
+        scrollContent.add(kpiRow);
+        scrollContent.add(Box.createVerticalStrut(16));
 
+        // Row 2: My Pending Requests Strip
+        int myPending = safeInt(() -> approvalRequestStore.countPendingForUser(currentUser));
+        CardPanel strip = new CardPanel(new BorderLayout(12, 0)).withPadding(12, 20, 12, 16);
+        strip.setAlignmentX(Component.LEFT_ALIGNMENT);
+        strip.setMaximumSize(new Dimension(Integer.MAX_VALUE, 56));
+
+        JLabel pendingLbl = new JLabel("My Pending Requests: " + myPending);
+        pendingLbl.setFont(AppTheme.FONT_SUBSECTION);
+        pendingLbl.setForeground(AppTheme.TEXT_PRIMARY);
+        strip.add(pendingLbl, BorderLayout.WEST);
+
+        JButton viewBtn = UiButtons.link("Open Approvals", Icons.get("arrow-right", 14, AppTheme.ACCENT));
+        viewBtn.setHorizontalTextPosition(SwingConstants.LEADING);
+        viewBtn.addActionListener(e -> {
+            if (onOpenApprovals != null) onOpenApprovals.run();
+        });
+        strip.add(viewBtn, BorderLayout.EAST);
+
+        scrollContent.add(strip);
+        scrollContent.add(Box.createVerticalStrut(16));
+
+        // Row 3: My Latest Requests
         List<ApprovalRequest> myRequests;
         try {
             myRequests = approvalRequestStore.getSubmittedBy(currentUser.getNip(), null);
-            if (myRequests.size() > 5) {
-                myRequests = myRequests.subList(0, 5);
-            }
+            if (myRequests.size() > 5) myRequests = myRequests.subList(0, 5);
         } catch (Exception e) {
             myRequests = List.of();
-            System.err.println("Error fetching my requests: " + e.getMessage());
         }
+        CardPanel reqCard = new CardPanel(new BorderLayout());
+        reqCard.setAlignmentX(Component.LEFT_ALIGNMENT);
+        JLabel reqTitle = new JLabel("My Latest Requests");
+        reqTitle.setFont(AppTheme.FONT_SECTION);
+        reqTitle.setForeground(AppTheme.TEXT_PRIMARY);
+        reqTitle.setBorder(new EmptyBorder(16, 20, 14, 20));
+        reqCard.add(reqTitle, BorderLayout.NORTH);
 
         if (myRequests.isEmpty()) {
-            addEmpty(scrollContent, "No requests submitted.");
+            reqCard.add(ModernTable.createEmptyState("approvals", "No requests submitted yet",
+                    "Leave, overtime, and attendance correction requests will show up here."), BorderLayout.CENTER);
         } else {
             String[] cols = {"Request Type", "Status", "Requested At"};
             Object[][] data = new Object[myRequests.size()][3];
@@ -207,21 +287,32 @@ public class DashboardPanel extends javax.swing.JPanel {
                 data[i][1] = r.getStatus();
                 data[i][2] = r.getRequestedAt();
             }
-            addTable(scrollContent, cols, data);
+            JTable table = buildActivityTable(cols, data, new int[]{2}, 1);
+            JScrollPane sp = ModernTable.wrapInScrollPane(table);
+            sp.setPreferredSize(new Dimension(0, Math.min(myRequests.size() * 42 + 42, 240)));
+            reqCard.add(sp, BorderLayout.CENTER);
         }
+        scrollContent.add(reqCard);
+        scrollContent.add(Box.createVerticalStrut(16));
 
-        addSection(scrollContent, "Upcoming Approved Leave");
-
+        // Row 4: Upcoming Approved Leave
         List<LeaveRequest> upcomingLeave;
         try {
             upcomingLeave = leaveStore.getUpcomingApprovedForNip(currentUser.getNip(), 5);
         } catch (Exception e) {
             upcomingLeave = List.of();
-            System.err.println("Error fetching upcoming leave: " + e.getMessage());
         }
+        CardPanel leaveCard = new CardPanel(new BorderLayout());
+        leaveCard.setAlignmentX(Component.LEFT_ALIGNMENT);
+        JLabel leaveTitle = new JLabel("Upcoming Approved Leave");
+        leaveTitle.setFont(AppTheme.FONT_SECTION);
+        leaveTitle.setForeground(AppTheme.TEXT_PRIMARY);
+        leaveTitle.setBorder(new EmptyBorder(16, 20, 14, 20));
+        leaveCard.add(leaveTitle, BorderLayout.NORTH);
 
         if (upcomingLeave.isEmpty()) {
-            addEmpty(scrollContent, "No upcoming approved leave.");
+            leaveCard.add(ModernTable.createEmptyState("leave", "No upcoming approved leave",
+                    "Approved time off scheduled in the future will appear here."), BorderLayout.CENTER);
         } else {
             String[] cols = {"Leave Type", "Start Date", "End Date", "Total Days"};
             Object[][] data = new Object[upcomingLeave.size()][4];
@@ -230,123 +321,72 @@ public class DashboardPanel extends javax.swing.JPanel {
                 data[i][0] = l.getLeaveType();
                 data[i][1] = l.getStartDate();
                 data[i][2] = l.getEndDate();
-                data[i][3] = String.valueOf((int) l.getTotalDays());
+                data[i][3] = (int) l.getTotalDays() + " day(s)";
             }
-            addTable(scrollContent, cols, data);
+            JTable table = buildActivityTable(cols, data, new int[]{1, 2}, -1);
+            JScrollPane sp = ModernTable.wrapInScrollPane(table);
+            sp.setPreferredSize(new Dimension(0, Math.min(upcomingLeave.size() * 42 + 42, 220)));
+            leaveCard.add(sp, BorderLayout.CENTER);
         }
+        scrollContent.add(leaveCard);
     }
 
-    private void addCard(JPanel grid, String label, int value, Color color) {
-        addCard(grid, label, String.valueOf(value), color);
+    private CardPanel createKpiCard(String label, String value, Icon icon, Color dotColor) {
+        CardPanel card = new CardPanel();
+        card.setLayout(new BoxLayout(card, BoxLayout.Y_AXIS));
+        card.withPadding(18, 20, 18, 20);
+
+        JPanel labelRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 0));
+        labelRow.setOpaque(false);
+        labelRow.setAlignmentX(Component.LEFT_ALIGNMENT);
+        labelRow.setBorder(new EmptyBorder(0, -6, 0, 0));
+
+        if (icon != null) {
+            labelRow.add(new JLabel(icon));
+        } else if (dotColor != null) {
+            labelRow.add(new ColorDot(dotColor, 8));
+        }
+
+        JLabel descLbl = new JLabel(label);
+        descLbl.setFont(AppTheme.FONT_SMALL);
+        descLbl.setForeground(AppTheme.TEXT_SECONDARY);
+        labelRow.add(descLbl);
+        card.add(labelRow);
+
+        card.add(Box.createVerticalStrut(10));
+
+        JLabel valLbl = new JLabel(value);
+        valLbl.setFont(value.length() > 8 ? AppTheme.FONT_PAGE_TITLE : AppTheme.FONT_KPI_VALUE);
+        valLbl.setForeground(AppTheme.TEXT_PRIMARY);
+        valLbl.setAlignmentX(Component.LEFT_ALIGNMENT);
+        card.add(valLbl);
+
+        return card;
     }
 
-    private void addCard(JPanel grid, String label, String value, Color color) {
-        JPanel card = new JPanel(new BorderLayout(0, 4));
-        card.setBackground(Color.WHITE);
-        card.setBorder(new CompoundBorder(
-            new RoundedBorder(CARD_BORDER, 8),
-            new EmptyBorder(0, 14, 14, 14)
-        ));
-
-        JPanel accent = new JPanel();
-        accent.setPreferredSize(new Dimension(0, 3));
-        accent.setBackground(color);
-        card.add(accent, BorderLayout.NORTH);
-
-        JPanel body = new JPanel(new BorderLayout(0, 2));
-        body.setOpaque(false);
-        body.setBorder(new EmptyBorder(10, 0, 0, 0));
-
-        JLabel valLabel = new JLabel(value);
-        valLabel.setFont(new Font(AppStyles.FONT_FAMILY, Font.BOLD, 20));
-        valLabel.setForeground(color);
-        body.add(valLabel, BorderLayout.NORTH);
-
-        JLabel descLabel = new JLabel(label);
-        descLabel.setFont(new Font(AppStyles.FONT_FAMILY, Font.PLAIN, 11));
-        descLabel.setForeground(AppStyles.MUTED_TEXT);
-        body.add(descLabel, BorderLayout.CENTER);
-
-        card.add(body, BorderLayout.CENTER);
-        grid.add(card);
-    }
-
-    private void addSection(JPanel parent, String title) {
-        JPanel header = new JPanel(new BorderLayout());
-        header.setOpaque(false);
-        header.setBorder(new EmptyBorder(16, 0, 10, 0));
-        header.setAlignmentX(LEFT_ALIGNMENT);
-
-        JLabel titleLabel = new JLabel(title);
-        titleLabel.setFont(new Font(AppStyles.FONT_FAMILY, Font.BOLD, 15));
-        titleLabel.setForeground(AppStyles.TEXT);
-        header.add(titleLabel, BorderLayout.WEST);
-
-        JSeparator sep = new JSeparator();
-        sep.setForeground(SECTION_LINE);
-        header.add(sep, BorderLayout.SOUTH);
-
-        parent.add(header);
-    }
-
-    private void addEmpty(JPanel parent, String message) {
-        JLabel emptyLabel = new JLabel(message);
-        emptyLabel.setFont(new Font(AppStyles.FONT_FAMILY, Font.ITALIC, 12));
-        emptyLabel.setForeground(AppStyles.MUTED_TEXT);
-        emptyLabel.setBorder(new EmptyBorder(14, 0, 14, 0));
-        emptyLabel.setAlignmentX(LEFT_ALIGNMENT);
-        parent.add(emptyLabel);
-    }
-
-    private void addTable(JPanel parent, String[] cols, Object[][] data) {
+    private JTable buildActivityTable(String[] cols, Object[][] data, int[] monoCols, int statusCol) {
         DefaultTableModel model = new DefaultTableModel(data, cols) {
-            public boolean isCellEditable(int row, int col) { return false; }
+            @Override
+            public boolean isCellEditable(int row, int col) {
+                return false;
+            }
         };
         JTable table = new JTable(model);
-        table.setFont(new Font(AppStyles.FONT_FAMILY, Font.PLAIN, 12));
-        table.setRowHeight(30);
-        table.setShowGrid(false);
-        table.setIntercellSpacing(new Dimension(0, 0));
-        table.setSelectionBackground(new Color(59, 130, 246, 40));
-        table.setSelectionForeground(AppStyles.TEXT);
-        table.setBackground(Color.WHITE);
-
-        JTableHeader header = table.getTableHeader();
-        header.setFont(new Font(AppStyles.FONT_FAMILY, Font.BOLD, 11));
-        header.setBackground(new Color(249, 250, 251));
-        header.setForeground(AppStyles.MUTED_TEXT);
-        header.setPreferredSize(new Dimension(0, 32));
-        header.setBorder(BorderFactory.createMatteBorder(0, 0, 1, 0, CARD_BORDER));
-
-        DefaultTableCellRenderer altRenderer = new DefaultTableCellRenderer() {
-            @Override
-            public Component getTableCellRendererComponent(JTable t, Object v, boolean s, boolean f, int r, int c) {
-                Component comp = super.getTableCellRendererComponent(t, v, s, f, r, c);
-                if (!s) {
-                    comp.setBackground(r % 2 == 0 ? Color.WHITE : TABLE_ALT_ROW);
-                }
-                return comp;
-            }
-        };
-        altRenderer.setFont(new Font(AppStyles.FONT_FAMILY, Font.PLAIN, 12));
-        altRenderer.setBorder(new EmptyBorder(0, 10, 0, 10));
-
-        for (int i = 0; i < table.getColumnCount(); i++) {
-            table.getColumnModel().getColumn(i).setCellRenderer(altRenderer);
+        ModernTable.apply(table);
+        table.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
+        for (int col : monoCols) {
+            ModernTable.setMonoColumn(table, col);
         }
-
-        JScrollPane scrollPane = new JScrollPane(table);
-        scrollPane.setBorder(new LineBorder(CARD_BORDER, 1));
-        scrollPane.setAlignmentX(LEFT_ALIGNMENT);
-
-        parent.add(scrollPane);
+        if (statusCol >= 0) {
+            ModernTable.setStatusColumn(table, statusCol);
+        }
+        return table;
     }
 
     private int safeInt(java.util.function.Supplier<Integer> supplier) {
         try {
             return supplier.get();
         } catch (Exception e) {
-            System.err.println("Dashboard metric error: " + e.getMessage());
             return 0;
         }
     }
@@ -355,55 +395,31 @@ public class DashboardPanel extends javax.swing.JPanel {
         try {
             return supplier.get();
         } catch (Exception e) {
-            System.err.println("Dashboard metric error: " + e.getMessage());
-            return "Error";
+            return "\u2014";
         }
     }
 
-    private static class RoundedBorder extends AbstractBorder {
+    private static final class ColorDot extends JComponent {
         private final Color color;
-        private final int radius;
+        private final int size;
 
-        RoundedBorder(Color color, int radius) {
+        ColorDot(Color color, int size) {
             this.color = color;
-            this.radius = radius;
+            this.size = size;
+            Dimension d = new Dimension(size, size);
+            setPreferredSize(d);
+            setMinimumSize(d);
+            setMaximumSize(d);
+            setOpaque(false);
         }
 
         @Override
-        public void paintBorder(Component c, Graphics g, int x, int y, int w, int h) {
+        protected void paintComponent(Graphics g) {
             Graphics2D g2 = (Graphics2D) g.create();
             g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
             g2.setColor(color);
-            g2.drawRoundRect(x, y, w - 1, h - 1, radius, radius);
+            g2.fillOval(0, 0, size, size);
             g2.dispose();
         }
-
-        @Override
-        public Insets getBorderInsets(Component c) {
-            return new Insets(1, 1, 1, 1);
-        }
-
-        @Override
-        public Insets getBorderInsets(Component c, Insets insets) {
-            insets.top = 1; insets.left = 1; insets.right = 1; insets.bottom = 1;
-            return insets;
-        }
     }
-
-    @SuppressWarnings("unchecked")
-    private void initComponents() {
-        jLabelTitle = new javax.swing.JLabel();
-        jScrollPane1 = new javax.swing.JScrollPane();
-
-        jLabelTitle.setFont(new java.awt.Font("Segoe UI", 1, 18));
-        jLabelTitle.setText("Dashboard");
-        jLabelTitle.setBorder(new EmptyBorder(16, 16, 8, 16));
-
-        setLayout(new java.awt.BorderLayout());
-        add(jLabelTitle, java.awt.BorderLayout.NORTH);
-        add(jScrollPane1, java.awt.BorderLayout.CENTER);
-    }
-
-    private javax.swing.JLabel jLabelTitle;
-    private javax.swing.JScrollPane jScrollPane1;
 }

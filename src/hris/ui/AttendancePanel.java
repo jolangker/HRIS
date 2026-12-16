@@ -1,82 +1,80 @@
 package hris.ui;
 
+import com.formdev.flatlaf.FlatClientProperties;
 import hris.model.Attendance;
 import hris.model.AttendanceCorrection;
 import hris.model.MasterData;
 import hris.model.Staff;
 import hris.store.AttendanceCorrectionStore;
 import hris.store.AttendanceStore;
-
-import javax.swing.*;
-import javax.swing.table.DefaultTableModel;
+import hris.ui.components.*;
 import java.awt.*;
 import java.awt.event.ComponentAdapter;
 import java.awt.event.ComponentEvent;
+import java.awt.event.MouseAdapter;
+import java.awt.event.MouseEvent;
 import java.io.File;
 import java.io.PrintWriter;
+import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
+import javax.swing.*;
+import javax.swing.border.EmptyBorder;
+import javax.swing.event.DocumentEvent;
+import javax.swing.event.DocumentListener;
+import javax.swing.table.DefaultTableModel;
 
-public class AttendancePanel extends javax.swing.JPanel {
+/**
+ * Swiss Daylight Attendance module:
+ * Tab 1: Attendance Records (debounced search, date-range picker, CSV export, Admin modal CRUD).
+ * Tab 2: Correction Requests (status filter, Staff submission dialog, Admin approve/reject).
+ */
+public class AttendancePanel extends JPanel {
 
     private final AttendanceStore store;
     private final AttendanceCorrectionStore correctionStore;
     private final Staff currentUser;
     private final boolean isAdmin;
 
-    private JTabbedPane tabbedPane;
-
     private JTextField searchField;
+    private DatePickerField startDatePicker;
+    private DatePickerField endDatePicker;
     private JTable attendanceTable;
     private DefaultTableModel attendanceTableModel;
-    private List<Attendance> attendanceData;
-    private JTextField startDateField;
-    private JTextField endDateField;
-
-    private JComboBox<String> nipCombo;
-    private JTextField clockInField;
-    private JTextField clockOutField;
-    private JComboBox<String> statusCombo;
-    private JTextField workHoursField;
-    private JTextField attDateField;
-    private JTextArea notesArea;
-    private JButton addBtn, saveBtn, deleteBtn, cancelBtn, exportCsvBtn;
-    private JPanel formPanel;
+    private List<Attendance> attendanceData = new ArrayList<>();
+    private JButton editAttBtn;
+    private JButton deleteAttBtn;
+    private Timer searchDebounce;
 
     private JTable correctionTable;
     private DefaultTableModel correctionTableModel;
-    private List<AttendanceCorrection> correctionData;
     private JComboBox<String> correctionFilterCombo;
-    private JButton newRequestBtn, approveBtn, rejectBtn;
+    private JButton approveBtn;
+    private JButton rejectBtn;
 
     public AttendancePanel(AttendanceStore store, AttendanceCorrectionStore correctionStore, Staff currentUser) {
         this.store = store;
         this.correctionStore = correctionStore;
         this.currentUser = currentUser;
         this.isAdmin = "Admin".equals(currentUser.getRole());
-        initComponents();
-        postInit();
+
+        buildUi();
+        loadInitialData();
     }
 
-    private void postInit() {
+    private void buildUi() {
         setLayout(new BorderLayout());
+        setBackground(AppTheme.CANVAS);
+        setBorder(new EmptyBorder(16, 24, 24, 24));
 
-        JLabel titleLabel = new JLabel("Attendance Management");
-        titleLabel.setFont(new Font("Segoe UI", Font.BOLD, 18));
-        titleLabel.setBorder(BorderFactory.createEmptyBorder(10, 15, 5, 15));
-
-        tabbedPane = new JTabbedPane();
-        tabbedPane.setFont(new Font("Segoe UI", Font.PLAIN, 13));
-        tabbedPane.addTab("Attendance Records", createAttendanceTab());
-        tabbedPane.addTab("Correction Requests", createCorrectionTab());
-
-        JPanel topPanel = new JPanel(new BorderLayout());
-        topPanel.add(titleLabel, BorderLayout.WEST);
-
-        add(topPanel, BorderLayout.NORTH);
-        add(tabbedPane, BorderLayout.CENTER);
+        JTabbedPane tabs = new JTabbedPane();
+        AppStyles.styleTabbedPane(tabs);
+        tabs.setBackground(AppTheme.CANVAS);
+        tabs.addTab("Attendance Records", createAttendanceTab());
+        tabs.addTab("Correction Requests", createCorrectionTab());
+        add(tabs, BorderLayout.CENTER);
 
         addComponentListener(new ComponentAdapter() {
             @Override
@@ -84,429 +82,502 @@ public class AttendancePanel extends javax.swing.JPanel {
                 refreshData();
             }
         });
-
-        loadInitialData();
-    }
-
-    private void loadInitialData() {
-        if (isAdmin) {
-            refreshAttendanceTable(store.getAll());
-        } else {
-            refreshAttendanceTable(store.getByNip(currentUser.getNip()));
-        }
-        if (isAdmin) {
-            refreshCorrectionTable(correctionStore.getPending());
-        } else {
-            refreshCorrectionTable(correctionStore.getByNip(currentUser.getNip()));
-        }
-    }
-
-    private void refreshData() {
-        if (isAdmin) {
-            refreshAttendanceTable(store.getAll());
-        } else {
-            refreshAttendanceTable(store.getByNip(currentUser.getNip()));
-        }
-        String filter = (String) correctionFilterCombo.getSelectedItem();
-        if (filter != null) {
-            refreshCorrectionTableByFilter(filter);
-        } else if (isAdmin) {
-            refreshCorrectionTable(correctionStore.getPending());
-        } else {
-            refreshCorrectionTable(correctionStore.getByNip(currentUser.getNip()));
-        }
     }
 
     private JPanel createAttendanceTab() {
-        JPanel panel = new JPanel(new BorderLayout(0, 8));
-        panel.setBorder(BorderFactory.createEmptyBorder(0, 15, 10, 15));
+        JPanel panel = new JPanel(new BorderLayout(0, 14));
+        panel.setBackground(AppTheme.CANVAS);
+        panel.setBorder(new EmptyBorder(16, 0, 0, 0));
 
-        JPanel topBar = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 4));
-        topBar.add(new JLabel("Search:"));
-        searchField = new JTextField(20);
+        // Toolbar
+        JPanel toolbar = new JPanel(new BorderLayout(12, 8));
+        toolbar.setOpaque(false);
+
+        JPanel filters = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 0));
+        filters.setOpaque(false);
+
+        searchField = new JTextField(16);
         AppStyles.styleTextField(searchField);
-        topBar.add(searchField);
+        searchField.setPreferredSize(new Dimension(180, 34));
+        searchField.putClientProperty(FlatClientProperties.PLACEHOLDER_TEXT, "Search employee or notes...");
+        searchField.putClientProperty(FlatClientProperties.TEXT_FIELD_LEADING_ICON, Icons.get("search", 14, AppTheme.TEXT_MUTED));
+        searchField.putClientProperty(FlatClientProperties.TEXT_FIELD_SHOW_CLEAR_BUTTON, true);
+        filters.add(searchField);
 
-        topBar.add(new JLabel("From:"));
-        startDateField = new JTextField(10);
-        AppStyles.styleTextField(startDateField);
-        topBar.add(startDateField);
+        startDatePicker = new DatePickerField("From");
+        startDatePicker.setPreferredSize(new Dimension(130, 34));
+        endDatePicker = new DatePickerField("To");
+        endDatePicker.setPreferredSize(new Dimension(130, 34));
+        filters.add(startDatePicker);
+        filters.add(endDatePicker);
 
-        topBar.add(new JLabel("To:"));
-        endDateField = new JTextField(10);
-        AppStyles.styleTextField(endDateField);
-        topBar.add(endDateField);
-
-        JButton filterBtn = AppStyles.makeRoundedButton("Filter", AppStyles.INFO);
+        JButton filterBtn = UiButtons.secondary("Apply", Icons.get("filter", 14, AppTheme.TEXT_SECONDARY));
         filterBtn.addActionListener(e -> filterAttendance());
-        topBar.add(filterBtn);
+        filters.add(filterBtn);
 
-        exportCsvBtn = AppStyles.makeRoundedButton("Export CSV", AppStyles.WARNING);
-        exportCsvBtn.addActionListener(e -> exportCsv());
-        topBar.add(exportCsvBtn);
+        toolbar.add(filters, BorderLayout.WEST);
 
-        panel.add(topBar, BorderLayout.NORTH);
+        JPanel actions = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
+        actions.setOpaque(false);
 
+        JButton exportBtn = UiButtons.secondary("Export CSV", Icons.get("download", 14, AppTheme.TEXT_SECONDARY));
+        exportBtn.addActionListener(e -> exportCsv());
+        actions.add(exportBtn);
+
+        if (isAdmin) {
+            editAttBtn = UiButtons.secondary("Edit", Icons.get("edit", 14, AppTheme.TEXT_SECONDARY));
+            editAttBtn.setEnabled(false);
+            editAttBtn.addActionListener(e -> openEditAttendanceDialog());
+            actions.add(editAttBtn);
+
+            deleteAttBtn = UiButtons.dangerOutline("Delete", Icons.get("trash", 14, AppTheme.DANGER));
+            deleteAttBtn.setEnabled(false);
+            deleteAttBtn.addActionListener(e -> deleteSelectedAttendance());
+            actions.add(deleteAttBtn);
+
+            JButton addBtn = UiButtons.primary("Add Entry", Icons.get("plus", 15, Color.WHITE));
+            addBtn.addActionListener(e -> openAttendanceDialog(null));
+            actions.add(addBtn);
+        }
+
+        toolbar.add(actions, BorderLayout.EAST);
+        panel.add(toolbar, BorderLayout.NORTH);
+
+        // Table card
+        CardPanel tableCard = new CardPanel(new BorderLayout());
         String[] columns = {"ID", "Date", "NIP", "Name", "Clock In", "Clock Out", "Status", "Work Hours", "Notes"};
         attendanceTableModel = new DefaultTableModel(columns, 0) {
-            @Override
-            public boolean isCellEditable(int row, int col) {
-                return false;
-            }
+            @Override public boolean isCellEditable(int row, int col) { return false; }
         };
-        attendanceData = new ArrayList<>();
 
         attendanceTable = new JTable(attendanceTableModel);
-        AppStyles.styleTable(attendanceTable);
+        ModernTable.apply(attendanceTable);
         attendanceTable.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
         attendanceTable.removeColumn(attendanceTable.getColumn("ID"));
 
-        attendanceTable.getSelectionModel().addListSelectionListener(e -> {
-            if (!e.getValueIsAdjusting()) {
-                int row = attendanceTable.getSelectedRow();
-                if (isAdmin) {
-                    populateForm(row);
-                }
-            }
-        });
-
-        searchField.getDocument().addDocumentListener(new javax.swing.event.DocumentListener() {
-            @Override public void insertUpdate(javax.swing.event.DocumentEvent e) { searchAttendance(); }
-            @Override public void removeUpdate(javax.swing.event.DocumentEvent e) { searchAttendance(); }
-            @Override public void changedUpdate(javax.swing.event.DocumentEvent e) { searchAttendance(); }
-        });
-
-        JScrollPane scrollPane = new JScrollPane(attendanceTable);
-        AppStyles.styleScrollPane(scrollPane);
-        panel.add(scrollPane, BorderLayout.CENTER);
+        ModernTable.setMonoColumn(attendanceTable, 0); // Date
+        ModernTable.setMonoColumn(attendanceTable, 1); // NIP
+        ModernTable.setMonoColumn(attendanceTable, 3); // Clock In
+        ModernTable.setMonoColumn(attendanceTable, 4); // Clock Out
+        ModernTable.setStatusColumn(attendanceTable, 5); // Status
+        ModernTable.setMonoColumn(attendanceTable, 6); // Work Hours
 
         if (isAdmin) {
-            formPanel = createAttendanceForm();
-            panel.add(formPanel, BorderLayout.SOUTH);
-        }
-
-        return panel;
-    }
-
-    private JPanel createAttendanceForm() {
-        JPanel panel = new JPanel(new BorderLayout(5, 5));
-        panel.setBorder(BorderFactory.createTitledBorder("Attendance Entry"));
-
-        JPanel fieldsPanel = new JPanel(new java.awt.GridLayout(0, 2, 8, 4));
-
-        JLabel empLabel = new JLabel("Employee:");
-        fieldsPanel.add(empLabel);
-        nipCombo = new JComboBox<>();
-        AppStyles.styleComboBox(nipCombo);
-        for (String item : store.getAllNips()) {
-            nipCombo.addItem(item);
-        }
-        fieldsPanel.add(nipCombo);
-
-        JLabel dateLabel = new JLabel("Date (yyyy-MM-dd):");
-        fieldsPanel.add(dateLabel);
-        attDateField = new JTextField(LocalDate.now().format(DateTimeFormatter.ofPattern("yyyy-MM-dd")));
-        AppStyles.styleTextField(attDateField);
-        fieldsPanel.add(attDateField);
-
-        JLabel inLabel = new JLabel("Clock In (HH:mm):");
-        fieldsPanel.add(inLabel);
-        clockInField = new JTextField();
-        AppStyles.styleTextField(clockInField);
-        fieldsPanel.add(clockInField);
-
-        JLabel outLabel = new JLabel("Clock Out (HH:mm):");
-        fieldsPanel.add(outLabel);
-        clockOutField = new JTextField();
-        AppStyles.styleTextField(clockOutField);
-        fieldsPanel.add(clockOutField);
-
-        JLabel statusLabel = new JLabel("Status:");
-        fieldsPanel.add(statusLabel);
-        statusCombo = new JComboBox<>();
-        AppStyles.styleComboBox(statusCombo);
-        for (String s : MasterData.getAttendanceStatuses()) {
-            statusCombo.addItem(s);
-        }
-        fieldsPanel.add(statusCombo);
-
-        JLabel hoursLabel = new JLabel("Work Hours:");
-        fieldsPanel.add(hoursLabel);
-        workHoursField = new JTextField();
-        AppStyles.styleTextField(workHoursField);
-        fieldsPanel.add(workHoursField);
-
-        JLabel notesLabel = new JLabel("Notes:");
-        notesLabel.setVerticalAlignment(JLabel.TOP);
-        fieldsPanel.add(notesLabel);
-        notesArea = new JTextArea(2, 20);
-        AppStyles.styleTextArea(notesArea);
-        JScrollPane notesScroll = new JScrollPane(notesArea);
-        AppStyles.styleScrollPane(notesScroll);
-        fieldsPanel.add(notesScroll);
-
-        panel.add(fieldsPanel, BorderLayout.CENTER);
-
-        JPanel buttonPanel = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 4));
-
-        addBtn = AppStyles.makeRoundedButton("Add", AppStyles.PRIMARY);
-        saveBtn = AppStyles.makeRoundedButton("Save", AppStyles.SUCCESS);
-        deleteBtn = AppStyles.makeRoundedButton("Delete", AppStyles.DANGER);
-        cancelBtn = AppStyles.makeRoundedButton("Cancel", AppStyles.SECONDARY);
-
-        saveBtn.setEnabled(false);
-        deleteBtn.setEnabled(false);
-
-        addBtn.addActionListener(e -> {
-            String selected = (String) nipCombo.getSelectedItem();
-            if (selected == null || selected.trim().isEmpty()) {
-                JOptionPane.showMessageDialog(this, "Please select an employee.", "Validation", JOptionPane.WARNING_MESSAGE);
-                return;
-            }
-            String nip = selected.split(" - ")[0];
-            String dateStr = attDateField.getText().trim();
-            if (dateStr.isEmpty()) {
-                JOptionPane.showMessageDialog(this, "Date is required.", "Validation", JOptionPane.WARNING_MESSAGE);
-                return;
-            }
-
-            Attendance a = new Attendance(nip, dateStr);
-            a.setClockIn(clockInField.getText().trim());
-            a.setClockOut(clockOutField.getText().trim());
-            a.setStatus((String) statusCombo.getSelectedItem());
-            a.setWorkHours(workHoursField.getText().trim());
-            a.setNotes(notesArea.getText().trim());
-            store.add(a);
-            refreshAttendanceTable(store.getAll());
-            clearForm();
-        });
-
-        saveBtn.addActionListener(e -> {
-            int row = attendanceTable.getSelectedRow();
-            if (row < 0) return;
-            int modelRow = attendanceTable.convertRowIndexToModel(row);
-            String id = (String) attendanceTableModel.getValueAt(modelRow, 0);
-            String selected = (String) nipCombo.getSelectedItem();
-            String nip = selected != null ? selected.split(" - ")[0] : "";
-
-            Attendance a = new Attendance();
-            a.setId(id);
-            a.setNip(nip);
-            a.setAttendanceDate(attDateField.getText().trim());
-            a.setClockIn(clockInField.getText().trim());
-            a.setClockOut(clockOutField.getText().trim());
-            a.setStatus((String) statusCombo.getSelectedItem());
-            a.setWorkHours(workHoursField.getText().trim());
-            a.setNotes(notesArea.getText().trim());
-            store.update(a);
-            refreshAttendanceTable(store.getAll());
-            clearForm();
-        });
-
-        deleteBtn.addActionListener(e -> {
-            int row = attendanceTable.getSelectedRow();
-            if (row < 0) return;
-            int modelRow = attendanceTable.convertRowIndexToModel(row);
-            String id = (String) attendanceTableModel.getValueAt(modelRow, 0);
-            int confirm = JOptionPane.showConfirmDialog(this,
-                    "Delete this attendance record?", "Confirm Delete",
-                    JOptionPane.YES_NO_OPTION);
-            if (confirm == JOptionPane.YES_OPTION) {
-                store.delete(Integer.parseInt(id));
-                refreshAttendanceTable(store.getAll());
-                clearForm();
-            }
-        });
-
-        cancelBtn.addActionListener(e -> {
-            attendanceTable.clearSelection();
-            clearForm();
-        });
-
-        buttonPanel.add(addBtn);
-        buttonPanel.add(saveBtn);
-        buttonPanel.add(deleteBtn);
-        buttonPanel.add(cancelBtn);
-
-        panel.add(buttonPanel, BorderLayout.SOUTH);
-
-        return panel;
-    }
-
-    private JPanel createCorrectionTab() {
-        JPanel panel = new JPanel(new BorderLayout(0, 8));
-        panel.setBorder(BorderFactory.createEmptyBorder(0, 15, 10, 15));
-
-        JPanel topBar = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 4));
-
-        topBar.add(new JLabel("Filter:"));
-        correctionFilterCombo = new JComboBox<>(new String[]{"All", "Pending", "Approved", "Rejected"});
-        AppStyles.styleComboBox(correctionFilterCombo);
-        correctionFilterCombo.addActionListener(e -> filterCorrections());
-        topBar.add(correctionFilterCombo);
-
-        if (!isAdmin) {
-            newRequestBtn = AppStyles.makeRoundedButton("New Request", AppStyles.PRIMARY);
-            newRequestBtn.addActionListener(e -> openCorrectionRequestDialog());
-            topBar.add(newRequestBtn);
-        }
-
-        if (isAdmin) {
-            approveBtn = AppStyles.makeRoundedButton("Approve", AppStyles.SUCCESS);
-            rejectBtn = AppStyles.makeRoundedButton("Reject", AppStyles.DANGER);
-            approveBtn.setEnabled(false);
-            rejectBtn.setEnabled(false);
-
-            approveBtn.addActionListener(e -> {
-                int row = correctionTable.getSelectedRow();
-                if (row < 0) return;
-                int modelRow = correctionTable.convertRowIndexToModel(row);
-                String idStr = (String) correctionTableModel.getValueAt(modelRow, 0);
-                String status = (String) correctionTableModel.getValueAt(modelRow, 10);
-                if (!"Pending".equals(status)) {
-                    JOptionPane.showMessageDialog(this, "Only pending requests can be approved.", "Info", JOptionPane.WARNING_MESSAGE);
-                    return;
-                }
-                int confirm = JOptionPane.showConfirmDialog(this,
-                        "Approve this correction?", "Confirm Approve",
-                        JOptionPane.YES_NO_OPTION);
-                if (confirm == JOptionPane.YES_OPTION) {
-                    correctionStore.approve(Integer.parseInt(idStr), currentUser.getNip());
-                    String filter = (String) correctionFilterCombo.getSelectedItem();
-                    refreshCorrectionTableByFilter(filter);
-                    refreshAttendanceTable(store.getAll());
-                }
-            });
-
-            rejectBtn.addActionListener(e -> {
-                int row = correctionTable.getSelectedRow();
-                if (row < 0) return;
-                int modelRow = correctionTable.convertRowIndexToModel(row);
-                String idStr = (String) correctionTableModel.getValueAt(modelRow, 0);
-                String status = (String) correctionTableModel.getValueAt(modelRow, 10);
-                if (!"Pending".equals(status)) {
-                    JOptionPane.showMessageDialog(this, "Only pending requests can be rejected.", "Info", JOptionPane.WARNING_MESSAGE);
-                    return;
-                }
-                int confirm = JOptionPane.showConfirmDialog(this,
-                        "Reject this correction?", "Confirm Reject",
-                        JOptionPane.YES_NO_OPTION);
-                if (confirm == JOptionPane.YES_OPTION) {
-                    correctionStore.reject(Integer.parseInt(idStr), currentUser.getNip());
-                    String filter = (String) correctionFilterCombo.getSelectedItem();
-                    refreshCorrectionTableByFilter(filter);
-                }
-            });
-
-            topBar.add(approveBtn);
-            topBar.add(rejectBtn);
-        }
-
-        panel.add(topBar, BorderLayout.NORTH);
-
-        String[] columns = {"ID", "NIP", "Name", "Date", "Current In", "Current Out", "Requested In", "Requested Out", "Requested Status", "Reason", "Status", "Requested At"};
-        correctionTableModel = new DefaultTableModel(columns, 0) {
-            @Override
-            public boolean isCellEditable(int row, int col) {
-                return false;
-            }
-        };
-        correctionData = new ArrayList<>();
-
-        correctionTable = new JTable(correctionTableModel);
-        AppStyles.styleTable(correctionTable);
-        correctionTable.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
-        correctionTable.removeColumn(correctionTable.getColumn("ID"));
-        correctionTable.removeColumn(correctionTable.getColumn("NIP"));
-
-        if (isAdmin) {
-            correctionTable.getSelectionModel().addListSelectionListener(e -> {
+            attendanceTable.getSelectionModel().addListSelectionListener(e -> {
                 if (!e.getValueIsAdjusting()) {
-                    int row = correctionTable.getSelectedRow();
-                    if (row >= 0) {
-                        int modelRow = correctionTable.convertRowIndexToModel(row);
-                        String status = (String) correctionTableModel.getValueAt(modelRow, 10);
-                        boolean isPending = "Pending".equals(status);
-                        approveBtn.setEnabled(isPending);
-                        rejectBtn.setEnabled(isPending);
-                    } else {
-                        approveBtn.setEnabled(false);
-                        rejectBtn.setEnabled(false);
+                    boolean hasSel = attendanceTable.getSelectedRow() >= 0;
+                    editAttBtn.setEnabled(hasSel);
+                    deleteAttBtn.setEnabled(hasSel);
+                }
+            });
+            attendanceTable.addMouseListener(new MouseAdapter() {
+                @Override
+                public void mouseClicked(MouseEvent e) {
+                    if (e.getClickCount() == 2 && attendanceTable.getSelectedRow() >= 0) {
+                        openEditAttendanceDialog();
                     }
                 }
             });
         }
 
-        JScrollPane scrollPane = new JScrollPane(correctionTable);
-        AppStyles.styleScrollPane(scrollPane);
-        panel.add(scrollPane, BorderLayout.CENTER);
+        tableCard.add(ModernTable.wrapInScrollPane(attendanceTable), BorderLayout.CENTER);
+        panel.add(tableCard, BorderLayout.CENTER);
+
+        searchDebounce = new Timer(220, e -> searchAttendance());
+        searchDebounce.setRepeats(false);
+        searchField.getDocument().addDocumentListener(new DocumentListener() {
+            @Override public void insertUpdate(DocumentEvent e) { searchDebounce.restart(); }
+            @Override public void removeUpdate(DocumentEvent e) { searchDebounce.restart(); }
+            @Override public void changedUpdate(DocumentEvent e) { searchDebounce.restart(); }
+        });
 
         return panel;
+    }
+
+    private JPanel createCorrectionTab() {
+        JPanel panel = new JPanel(new BorderLayout(0, 14));
+        panel.setBackground(AppTheme.CANVAS);
+        panel.setBorder(new EmptyBorder(16, 0, 0, 0));
+
+        JPanel toolbar = new JPanel(new BorderLayout(12, 0));
+        toolbar.setOpaque(false);
+
+        JPanel left = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 0));
+        left.setOpaque(false);
+        JLabel fl = new JLabel("Status:");
+        fl.setFont(AppTheme.FONT_SMALL_BOLD);
+        fl.setForeground(AppTheme.TEXT_SECONDARY);
+        left.add(fl);
+
+        correctionFilterCombo = new JComboBox<>(new String[]{"All", "Pending", "Approved", "Rejected"});
+        AppStyles.styleComboBox(correctionFilterCombo);
+        correctionFilterCombo.setPreferredSize(new Dimension(130, 34));
+        correctionFilterCombo.addActionListener(e -> refreshCorrectionTableByFilter((String) correctionFilterCombo.getSelectedItem()));
+        left.add(correctionFilterCombo);
+
+        JButton refreshBtn = UiButtons.iconButton(Icons.get("refresh", 14, AppTheme.TEXT_SECONDARY), "Refresh");
+        refreshBtn.addActionListener(e -> refreshCorrectionTableByFilter((String) correctionFilterCombo.getSelectedItem()));
+        left.add(refreshBtn);
+        toolbar.add(left, BorderLayout.WEST);
+
+        JPanel right = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
+        right.setOpaque(false);
+
+        if (!isAdmin) {
+            JButton newReqBtn = UiButtons.primary("Request Correction", Icons.get("plus", 15, Color.WHITE));
+            newReqBtn.addActionListener(e -> openCorrectionRequestDialog());
+            right.add(newReqBtn);
+        } else {
+            rejectBtn = UiButtons.dangerOutline("Reject", Icons.get("x", 14, AppTheme.DANGER));
+            rejectBtn.setEnabled(false);
+            rejectBtn.addActionListener(e -> handleCorrectionDecision(false));
+
+            approveBtn = UiButtons.success("Approve", Icons.get("check", 14, Color.WHITE));
+            approveBtn.setEnabled(false);
+            approveBtn.addActionListener(e -> handleCorrectionDecision(true));
+
+            right.add(rejectBtn);
+            right.add(approveBtn);
+        }
+        toolbar.add(right, BorderLayout.EAST);
+        panel.add(toolbar, BorderLayout.NORTH);
+
+        CardPanel tableCard = new CardPanel(new BorderLayout());
+        String[] columns = {"ID", "NIP", "Employee", "Date", "Current In", "Current Out",
+                "Requested In", "Requested Out", "Requested Status", "Reason", "Status", "Requested At"};
+        correctionTableModel = new DefaultTableModel(columns, 0) {
+            @Override public boolean isCellEditable(int row, int col) { return false; }
+        };
+
+        correctionTable = new JTable(correctionTableModel);
+        ModernTable.apply(correctionTable);
+        correctionTable.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
+        correctionTable.setAutoResizeMode(JTable.AUTO_RESIZE_OFF);
+        correctionTable.removeColumn(correctionTable.getColumn("ID"));
+        correctionTable.removeColumn(correctionTable.getColumn("NIP"));
+
+        int[] widths = {130, 100, 95, 95, 105, 105, 120, 200, 100, 145};
+        for (int i = 0; i < widths.length; i++) {
+            correctionTable.getColumnModel().getColumn(i).setPreferredWidth(widths[i]);
+        }
+        ModernTable.setMonoColumn(correctionTable, 1);
+        ModernTable.setMonoColumn(correctionTable, 2);
+        ModernTable.setMonoColumn(correctionTable, 3);
+        ModernTable.setMonoColumn(correctionTable, 4);
+        ModernTable.setMonoColumn(correctionTable, 5);
+        ModernTable.setStatusColumn(correctionTable, 6);
+        ModernTable.setStatusColumn(correctionTable, 8);
+        ModernTable.setMonoColumn(correctionTable, 9);
+
+        if (isAdmin) {
+            correctionTable.getSelectionModel().addListSelectionListener(e -> {
+                if (!e.getValueIsAdjusting()) {
+                    int row = correctionTable.getSelectedRow();
+                    boolean pending = false;
+                    if (row >= 0) {
+                        int mr = correctionTable.convertRowIndexToModel(row);
+                        pending = "Pending".equals(correctionTableModel.getValueAt(mr, 10));
+                    }
+                    approveBtn.setEnabled(pending);
+                    rejectBtn.setEnabled(pending);
+                }
+            });
+        }
+
+        tableCard.add(ModernTable.wrapInScrollPane(correctionTable), BorderLayout.CENTER);
+        panel.add(tableCard, BorderLayout.CENTER);
+        return panel;
+    }
+
+    private void openEditAttendanceDialog() {
+        int row = attendanceTable.getSelectedRow();
+        if (row < 0) return;
+        int modelRow = attendanceTable.convertRowIndexToModel(row);
+        String id = (String) attendanceTableModel.getValueAt(modelRow, 0);
+        Attendance found = null;
+        for (Attendance a : attendanceData) {
+            if (id.equals(a.getId())) { found = a; break; }
+        }
+        if (found == null) found = store.findById(Integer.parseInt(id));
+        if (found != null) openAttendanceDialog(found);
+    }
+
+    private void openAttendanceDialog(Attendance existing) {
+        boolean isAdd = (existing == null);
+        JDialog dialog = new JDialog((Frame) SwingUtilities.getWindowAncestor(this),
+                isAdd ? "Add Attendance Entry" : "Edit Attendance Entry", true);
+        dialog.setSize(480, 480);
+        dialog.setLocationRelativeTo(this);
+
+        JPanel root = new JPanel(new BorderLayout(0, 12));
+        root.setBackground(AppTheme.SURFACE);
+        root.setBorder(new EmptyBorder(20, 24, 20, 24));
+
+        InlineBanner banner = new InlineBanner();
+        JPanel top = new JPanel();
+        top.setLayout(new BoxLayout(top, BoxLayout.Y_AXIS));
+        top.setOpaque(false);
+        JLabel hdr = new JLabel(isAdd ? "New Attendance Entry" : "Update Attendance Entry");
+        hdr.setFont(AppTheme.FONT_PAGE_TITLE);
+        hdr.setForeground(AppTheme.TEXT_PRIMARY);
+        hdr.setAlignmentX(Component.LEFT_ALIGNMENT);
+        top.add(hdr);
+        top.add(Box.createVerticalStrut(8));
+        banner.setAlignmentX(Component.LEFT_ALIGNMENT);
+        top.add(banner);
+        root.add(top, BorderLayout.NORTH);
+
+        JComboBox<String> nipCombo = new JComboBox<>();
+        AppStyles.styleComboBox(nipCombo);
+        for (String item : store.getAllNips()) nipCombo.addItem(item);
+
+        DatePickerField datePicker = new DatePickerField();
+        datePicker.setDateString(LocalDate.now().format(DateTimeFormatter.ofPattern("yyyy-MM-dd")));
+
+        JTextField clockInField = new JTextField();
+        AppStyles.styleTextField(clockInField);
+        clockInField.putClientProperty(FlatClientProperties.PLACEHOLDER_TEXT, "08:30");
+
+        JTextField clockOutField = new JTextField();
+        AppStyles.styleTextField(clockOutField);
+        clockOutField.putClientProperty(FlatClientProperties.PLACEHOLDER_TEXT, "17:00");
+
+        JComboBox<String> statusCombo = new JComboBox<>(MasterData.getAttendanceStatuses().toArray(new String[0]));
+        AppStyles.styleComboBox(statusCombo);
+
+        JTextField workHoursField = new JTextField();
+        AppStyles.styleTextField(workHoursField);
+        workHoursField.putClientProperty(FlatClientProperties.PLACEHOLDER_TEXT, "8.0");
+
+        JTextArea notesArea = new JTextArea(3, 20);
+        AppStyles.styleTextArea(notesArea);
+        JScrollPane notesScroll = new JScrollPane(notesArea);
+        AppStyles.styleScrollPane(notesScroll);
+
+        if (!isAdd) {
+            for (int i = 0; i < nipCombo.getItemCount(); i++) {
+                if (nipCombo.getItemAt(i).startsWith(existing.getNip() + " ")) {
+                    nipCombo.setSelectedIndex(i);
+                    break;
+                }
+            }
+            datePicker.setDateString(existing.getAttendanceDate());
+            clockInField.setText(existing.getClockIn() != null ? existing.getClockIn() : "");
+            clockOutField.setText(existing.getClockOut() != null ? existing.getClockOut() : "");
+            statusCombo.setSelectedItem(existing.getStatus());
+            workHoursField.setText(existing.getWorkHours() != null ? existing.getWorkHours() : "");
+            notesArea.setText(existing.getNotes() != null ? existing.getNotes() : "");
+        }
+
+        JPanel form = new JPanel(new GridBagLayout());
+        form.setBackground(AppTheme.SURFACE);
+        GridBagConstraints g = new GridBagConstraints();
+        g.fill = GridBagConstraints.HORIZONTAL;
+        g.insets = new Insets(4, 4, 4, 4);
+        g.weightx = 0.5;
+
+        int r = 0;
+        g.gridx = 0; g.gridy = r++; g.gridwidth = 2; form.add(lbl("Employee *"), g);
+        g.gridy = r++; form.add(nipCombo, g);
+
+        g.gridwidth = 1;
+        g.gridx = 0; g.gridy = r; form.add(lbl("Date *"), g);
+        g.gridx = 1; form.add(lbl("Status"), g);
+        r++;
+        g.gridx = 0; g.gridy = r; form.add(datePicker, g);
+        g.gridx = 1; form.add(statusCombo, g);
+        r++;
+
+        g.gridx = 0; g.gridy = r; form.add(lbl("Clock In (HH:mm)"), g);
+        g.gridx = 1; form.add(lbl("Clock Out (HH:mm)"), g);
+        r++;
+        g.gridx = 0; g.gridy = r; form.add(clockInField, g);
+        g.gridx = 1; form.add(clockOutField, g);
+        r++;
+
+        g.gridx = 0; g.gridy = r++; g.gridwidth = 2; form.add(lbl("Work Hours"), g);
+        g.gridy = r++; form.add(workHoursField, g);
+        g.gridy = r++; form.add(lbl("Notes"), g);
+        g.gridy = r; g.fill = GridBagConstraints.BOTH; g.weighty = 1.0; form.add(notesScroll, g);
+
+        root.add(form, BorderLayout.CENTER);
+
+        JPanel footer = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
+        footer.setOpaque(false);
+        JButton cancelBtn = UiButtons.secondary("Cancel");
+        cancelBtn.addActionListener(e -> dialog.dispose());
+        JButton saveBtn = UiButtons.primary(isAdd ? "Add Entry" : "Save Changes");
+        saveBtn.addActionListener(e -> {
+            String selected = (String) nipCombo.getSelectedItem();
+            if (selected == null || selected.trim().isEmpty()) {
+                banner.showError("Please select an employee.");
+                return;
+            }
+            String dateStr = datePicker.getDateString();
+            if (dateStr.isEmpty()) {
+                banner.showError("Date is required (yyyy-MM-dd).");
+                return;
+            }
+            String nip = selected.split(" - ")[0];
+            Attendance a = isAdd ? new Attendance(nip, dateStr) : new Attendance();
+            if (!isAdd) {
+                a.setId(existing.getId());
+                a.setNip(nip);
+                a.setAttendanceDate(dateStr);
+            }
+            a.setClockIn(clockInField.getText().trim());
+            a.setClockOut(clockOutField.getText().trim());
+            a.setStatus((String) statusCombo.getSelectedItem());
+            a.setWorkHours(workHoursField.getText().trim());
+            a.setNotes(notesArea.getText().trim());
+
+            try {
+                if (isAdd) store.add(a); else store.update(a);
+                dialog.dispose();
+                refreshAttendanceTable(store.getAll());
+                ToastNotification.success(this, isAdd ? "Attendance entry added." : "Attendance entry updated.");
+            } catch (Exception ex) {
+                banner.showError("Save failed: " + ex.getMessage());
+            }
+        });
+        footer.add(cancelBtn);
+        footer.add(saveBtn);
+        root.add(footer, BorderLayout.SOUTH);
+
+        dialog.setContentPane(root);
+        dialog.getRootPane().setDefaultButton(saveBtn);
+        dialog.setVisible(true);
+    }
+
+    private void deleteSelectedAttendance() {
+        int row = attendanceTable.getSelectedRow();
+        if (row < 0) return;
+        int modelRow = attendanceTable.convertRowIndexToModel(row);
+        String id = (String) attendanceTableModel.getValueAt(modelRow, 0);
+        int confirm = JOptionPane.showConfirmDialog(this,
+                "Delete this attendance record?", "Confirm Delete",
+                JOptionPane.YES_NO_OPTION, JOptionPane.WARNING_MESSAGE);
+        if (confirm == JOptionPane.YES_OPTION) {
+            store.delete(Integer.parseInt(id));
+            refreshAttendanceTable(store.getAll());
+            ToastNotification.success(this, "Attendance record deleted.");
+        }
+    }
+
+    private void handleCorrectionDecision(boolean approve) {
+        int row = correctionTable.getSelectedRow();
+        if (row < 0) return;
+        int modelRow = correctionTable.convertRowIndexToModel(row);
+        String idStr = (String) correctionTableModel.getValueAt(modelRow, 0);
+        String status = (String) correctionTableModel.getValueAt(modelRow, 10);
+        if (!"Pending".equals(status)) {
+            ToastNotification.warning(this, "Only pending requests can be processed.");
+            return;
+        }
+        int confirm = JOptionPane.showConfirmDialog(this,
+                (approve ? "Approve" : "Reject") + " this attendance correction request?",
+                approve ? "Approve Correction" : "Reject Correction",
+                JOptionPane.YES_NO_OPTION);
+        if (confirm == JOptionPane.YES_OPTION) {
+            if (approve) {
+                correctionStore.approve(Integer.parseInt(idStr), currentUser.getNip());
+                refreshAttendanceTable(store.getAll());
+                ToastNotification.success(this, "Correction approved.");
+            } else {
+                correctionStore.reject(Integer.parseInt(idStr), currentUser.getNip());
+                ToastNotification.info(this, "Correction rejected.");
+            }
+            refreshCorrectionTableByFilter((String) correctionFilterCombo.getSelectedItem());
+        }
     }
 
     private void openCorrectionRequestDialog() {
         List<Attendance> myRecords = store.getByNip(currentUser.getNip());
         if (myRecords.isEmpty()) {
-            JOptionPane.showMessageDialog(this, "You have no attendance records to correct.", "No Records", JOptionPane.INFORMATION_MESSAGE);
+            ToastNotification.info(this, "You have no attendance records to correct.");
             return;
         }
 
-        JPanel dialogPanel = new JPanel(new GridLayout(0, 2, 8, 6));
-        dialogPanel.setBorder(BorderFactory.createEmptyBorder(10, 10, 10, 10));
+        JDialog dialog = new JDialog((Frame) SwingUtilities.getWindowAncestor(this), "Request Attendance Correction", true);
+        dialog.setSize(480, 440);
+        dialog.setLocationRelativeTo(this);
+
+        JPanel root = new JPanel(new BorderLayout(0, 12));
+        root.setBackground(AppTheme.SURFACE);
+        root.setBorder(new EmptyBorder(20, 24, 20, 24));
+
+        InlineBanner banner = new InlineBanner();
+        JPanel top = new JPanel();
+        top.setLayout(new BoxLayout(top, BoxLayout.Y_AXIS));
+        top.setOpaque(false);
+        JLabel hdr = new JLabel("Attendance Correction Request");
+        hdr.setFont(AppTheme.FONT_PAGE_TITLE);
+        hdr.setForeground(AppTheme.TEXT_PRIMARY);
+        hdr.setAlignmentX(Component.LEFT_ALIGNMENT);
+        top.add(hdr);
+        top.add(Box.createVerticalStrut(8));
+        banner.setAlignmentX(Component.LEFT_ALIGNMENT);
+        top.add(banner);
+        root.add(top, BorderLayout.NORTH);
 
         JComboBox<String> recordCombo = new JComboBox<>();
         AppStyles.styleComboBox(recordCombo);
         for (Attendance a : myRecords) {
-            recordCombo.addItem(a.getAttendanceDate() + " | " + (a.getClockIn() != null ? a.getClockIn() : "-") + " | " + a.getStatus());
+            recordCombo.addItem(a.getAttendanceDate() + "  ·  " + (a.getClockIn() != null ? a.getClockIn() : "-") + "  ·  " + a.getStatus());
         }
-
-        JTextField reqClockInField = new JTextField();
-        AppStyles.styleTextField(reqClockInField);
-        JTextField reqClockOutField = new JTextField();
-        AppStyles.styleTextField(reqClockOutField);
-        JComboBox<String> reqStatusCombo = new JComboBox<>();
-        AppStyles.styleComboBox(reqStatusCombo);
-        for (String s : MasterData.getAttendanceStatuses()) {
-            reqStatusCombo.addItem(s);
-        }
+        JTextField reqIn = new JTextField(); AppStyles.styleTextField(reqIn);
+        JTextField reqOut = new JTextField(); AppStyles.styleTextField(reqOut);
+        JComboBox<String> reqStatus = new JComboBox<>(MasterData.getAttendanceStatuses().toArray(new String[0]));
+        AppStyles.styleComboBox(reqStatus);
         JTextArea reasonArea = new JTextArea(3, 20);
         AppStyles.styleTextArea(reasonArea);
         JScrollPane reasonScroll = new JScrollPane(reasonArea);
         AppStyles.styleScrollPane(reasonScroll);
 
-        dialogPanel.add(new JLabel("Record:"));
-        dialogPanel.add(recordCombo);
-        dialogPanel.add(new JLabel("Requested Clock In:"));
-        dialogPanel.add(reqClockInField);
-        dialogPanel.add(new JLabel("Requested Clock Out:"));
-        dialogPanel.add(reqClockOutField);
-        dialogPanel.add(new JLabel("Requested Status:"));
-        dialogPanel.add(reqStatusCombo);
-        dialogPanel.add(new JLabel("Reason:"));
-        dialogPanel.add(reasonScroll);
-
         recordCombo.addActionListener(e -> {
             int idx = recordCombo.getSelectedIndex();
             if (idx >= 0 && idx < myRecords.size()) {
                 Attendance a = myRecords.get(idx);
-                reqClockInField.setText(a.getClockIn() != null ? a.getClockIn() : "");
-                reqClockOutField.setText(a.getClockOut() != null ? a.getClockOut() : "");
-                reqStatusCombo.setSelectedItem(a.getStatus());
+                reqIn.setText(a.getClockIn() != null ? a.getClockIn() : "");
+                reqOut.setText(a.getClockOut() != null ? a.getClockOut() : "");
+                reqStatus.setSelectedItem(a.getStatus());
             }
         });
-        if (recordCombo.getItemCount() > 0) {
-            recordCombo.setSelectedIndex(0);
-        }
+        recordCombo.setSelectedIndex(0);
 
-        int result = JOptionPane.showConfirmDialog(this, dialogPanel, "New Correction Request",
-                JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE);
-        if (result == JOptionPane.OK_OPTION) {
+        JPanel form = new JPanel(new GridBagLayout());
+        form.setBackground(AppTheme.SURFACE);
+        GridBagConstraints g = new GridBagConstraints();
+        g.fill = GridBagConstraints.HORIZONTAL;
+        g.insets = new Insets(4, 4, 4, 4);
+        g.weightx = 0.5;
+        int r = 0;
+        g.gridx = 0; g.gridy = r++; g.gridwidth = 2; form.add(lbl("Attendance Record *"), g);
+        g.gridy = r++; form.add(recordCombo, g);
+        g.gridwidth = 1;
+        g.gridx = 0; g.gridy = r; form.add(lbl("Requested Clock In"), g);
+        g.gridx = 1; form.add(lbl("Requested Clock Out"), g);
+        r++;
+        g.gridx = 0; g.gridy = r; form.add(reqIn, g);
+        g.gridx = 1; form.add(reqOut, g);
+        r++;
+        g.gridx = 0; g.gridy = r++; g.gridwidth = 2; form.add(lbl("Requested Status"), g);
+        g.gridy = r++; form.add(reqStatus, g);
+        g.gridy = r++; form.add(lbl("Reason *"), g);
+        g.gridy = r; g.fill = GridBagConstraints.BOTH; g.weighty = 1.0; form.add(reasonScroll, g);
+        root.add(form, BorderLayout.CENTER);
+
+        JPanel footer = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
+        footer.setOpaque(false);
+        JButton cancelBtn = UiButtons.secondary("Cancel");
+        cancelBtn.addActionListener(e -> dialog.dispose());
+        JButton submitBtn = UiButtons.primary("Submit Request");
+        submitBtn.addActionListener(e -> {
             int idx = recordCombo.getSelectedIndex();
             if (idx < 0 || reasonArea.getText().trim().isEmpty()) {
-                JOptionPane.showMessageDialog(this, "Please select a record and provide a reason.", "Validation", JOptionPane.WARNING_MESSAGE);
+                banner.showError("Please select a record and provide a reason.");
                 return;
             }
-
             Attendance orig = myRecords.get(idx);
             AttendanceCorrection c = new AttendanceCorrection();
             c.setAttendanceId(orig.getId());
@@ -514,78 +585,77 @@ public class AttendancePanel extends javax.swing.JPanel {
             c.setCurrentClockIn(orig.getClockIn());
             c.setCurrentClockOut(orig.getClockOut());
             c.setCurrentStatus(orig.getStatus());
-            c.setRequestedClockIn(reqClockInField.getText().trim());
-            c.setRequestedClockOut(reqClockOutField.getText().trim());
-            c.setRequestedStatus((String) reqStatusCombo.getSelectedItem());
+            c.setRequestedClockIn(reqIn.getText().trim());
+            c.setRequestedClockOut(reqOut.getText().trim());
+            c.setRequestedStatus((String) reqStatus.getSelectedItem());
             c.setReason(reasonArea.getText().trim());
+            try {
+                correctionStore.submit(c);
+                dialog.dispose();
+                refreshCorrectionTable(correctionStore.getByNip(currentUser.getNip()));
+                ToastNotification.success(this, "Correction request submitted.");
+            } catch (Exception ex) {
+                banner.showError("Failed to submit: " + ex.getMessage());
+            }
+        });
+        footer.add(cancelBtn);
+        footer.add(submitBtn);
+        root.add(footer, BorderLayout.SOUTH);
 
-            correctionStore.submit(c);
-            refreshCorrectionTable(correctionStore.getByNip(currentUser.getNip()));
-            JOptionPane.showMessageDialog(this, "Correction request submitted!", "Success", JOptionPane.INFORMATION_MESSAGE);
-        }
+        dialog.setContentPane(root);
+        dialog.getRootPane().setDefaultButton(submitBtn);
+        dialog.setVisible(true);
+    }
+
+    private void loadInitialData() {
+        refreshData();
+    }
+
+    private void refreshData() {
+        try {
+            refreshAttendanceTable(isAdmin ? store.getAll() : store.getByNip(currentUser.getNip()));
+            String filter = correctionFilterCombo != null ? (String) correctionFilterCombo.getSelectedItem() : "All";
+            refreshCorrectionTableByFilter(filter);
+        } catch (Exception ignored) {}
     }
 
     private void filterAttendance() {
-        String start = startDateField.getText().trim();
-        String end = endDateField.getText().trim();
+        String start = startDatePicker.getDateString();
+        String end = endDatePicker.getDateString();
         if (!start.isEmpty() && !end.isEmpty()) {
-            if (isAdmin) {
-                refreshAttendanceTable(store.getByDateRange(start, end));
-            } else {
-                refreshAttendanceTable(store.getByDateRangeForNip(start, end, currentUser.getNip()));
-            }
+            refreshAttendanceTable(isAdmin
+                    ? store.getByDateRange(start, end)
+                    : store.getByDateRangeForNip(start, end, currentUser.getNip()));
         } else {
-            if (isAdmin) {
-                refreshAttendanceTable(store.getAll());
-            } else {
-                refreshAttendanceTable(store.getByNip(currentUser.getNip()));
-            }
+            refreshAttendanceTable(isAdmin ? store.getAll() : store.getByNip(currentUser.getNip()));
         }
     }
 
     private void searchAttendance() {
         String kw = searchField.getText();
-        if (isAdmin) {
-            refreshAttendanceTable(store.search(kw));
-        } else {
-            refreshAttendanceTable(store.searchByNip(kw, currentUser.getNip()));
-        }
-    }
-
-    private void filterCorrections() {
-        String filter = (String) correctionFilterCombo.getSelectedItem();
-        refreshCorrectionTableByFilter(filter);
+        AsyncRunner.run(
+                () -> isAdmin ? store.search(kw) : store.searchByNip(kw, currentUser.getNip()),
+                this::refreshAttendanceTable,
+                err -> ToastNotification.error(this, "Search error: " + err.getMessage())
+        );
     }
 
     private void refreshCorrectionTableByFilter(String filter) {
+        if (filter == null) filter = "All";
+        List<AttendanceCorrection> source;
         if (isAdmin) {
-            if ("All".equals(filter)) {
-                refreshCorrectionTable(correctionStore.getAll());
-            } else if ("Pending".equals(filter)) {
-                refreshCorrectionTable(correctionStore.getPending());
-            } else {
-                List<AttendanceCorrection> all = correctionStore.getAll();
-                List<AttendanceCorrection> filtered = new ArrayList<>();
-                for (AttendanceCorrection c : all) {
-                    if (filter.equals(c.getStatus())) {
-                        filtered.add(c);
-                    }
-                }
-                refreshCorrectionTable(filtered);
-            }
+            source = "Pending".equals(filter) ? correctionStore.getPending() : correctionStore.getAll();
         } else {
-            List<AttendanceCorrection> mine = correctionStore.getByNip(currentUser.getNip());
-            if ("All".equals(filter)) {
-                refreshCorrectionTable(mine);
-            } else {
-                List<AttendanceCorrection> filtered = new ArrayList<>();
-                for (AttendanceCorrection c : mine) {
-                    if (filter.equals(c.getStatus())) {
-                        filtered.add(c);
-                    }
-                }
-                refreshCorrectionTable(filtered);
+            source = correctionStore.getByNip(currentUser.getNip());
+        }
+        if ("All".equals(filter) || (isAdmin && "Pending".equals(filter))) {
+            refreshCorrectionTable(source);
+        } else {
+            List<AttendanceCorrection> filtered = new ArrayList<>();
+            for (AttendanceCorrection c : source) {
+                if (filter.equals(c.getStatus())) filtered.add(c);
             }
+            refreshCorrectionTable(filtered);
         }
     }
 
@@ -594,145 +664,82 @@ public class AttendancePanel extends javax.swing.JPanel {
         attendanceTableModel.setRowCount(0);
         for (Attendance a : data) {
             attendanceData.add(a);
-            Object[] row = new Object[]{
-                a.getId(),
-                a.getAttendanceDate(),
-                a.getNip(),
-                a.getStaffFullName() != null ? a.getStaffFullName() : a.getNip(),
-                a.getClockIn() != null ? a.getClockIn() : "-",
-                a.getClockOut() != null ? a.getClockOut() : "-",
-                a.getStatus() != null ? a.getStatus() : "-",
-                a.getWorkHours() != null ? a.getWorkHours() : "-",
-                a.getNotes() != null ? a.getNotes() : ""
-            };
-            attendanceTableModel.addRow(row);
+            attendanceTableModel.addRow(new Object[]{
+                    a.getId(),
+                    a.getAttendanceDate(),
+                    a.getNip(),
+                    a.getStaffFullName() != null ? a.getStaffFullName() : a.getNip(),
+                    nonEmpty(a.getClockIn()),
+                    nonEmpty(a.getClockOut()),
+                    nonEmpty(a.getStatus()),
+                    nonEmpty(a.getWorkHours()),
+                    a.getNotes() != null ? a.getNotes() : ""
+            });
         }
+        if (editAttBtn != null) editAttBtn.setEnabled(false);
+        if (deleteAttBtn != null) deleteAttBtn.setEnabled(false);
     }
 
     private void refreshCorrectionTable(List<AttendanceCorrection> data) {
-        correctionData.clear();
         correctionTableModel.setRowCount(0);
         for (AttendanceCorrection c : data) {
-            correctionData.add(c);
-            String staffName = c.getReviewedBy() != null && c.getReviewedBy().length() > 10
-                    ? c.getReviewedBy() : c.getNip();
+            String staffName = c.getReviewedBy() != null && c.getReviewedBy().length() > 10 ? c.getReviewedBy() : c.getNip();
             Attendance att = store.findById(Integer.parseInt(c.getAttendanceId()));
-            String attDate = att != null ? att.getAttendanceDate() : "";
-
-            Object[] row = new Object[]{
-                c.getId(),
-                c.getNip(),
-                staffName,
-                attDate,
-                c.getCurrentClockIn() != null ? c.getCurrentClockIn() : "-",
-                c.getCurrentClockOut() != null ? c.getCurrentClockOut() : "-",
-                c.getRequestedClockIn() != null ? c.getRequestedClockIn() : "-",
-                c.getRequestedClockOut() != null ? c.getRequestedClockOut() : "-",
-                c.getRequestedStatus() != null ? c.getRequestedStatus() : "-",
-                c.getReason(),
-                c.getStatus() != null ? c.getStatus() : "Pending",
-                c.getRequestedAt() != null ? c.getRequestedAt().substring(0, Math.min(19, c.getRequestedAt().length())) : ""
-            };
-            correctionTableModel.addRow(row);
+            String attDate = att != null ? att.getAttendanceDate() : "\u2014";
+            correctionTableModel.addRow(new Object[]{
+                    c.getId(),
+                    c.getNip(),
+                    staffName,
+                    attDate,
+                    nonEmpty(c.getCurrentClockIn()),
+                    nonEmpty(c.getCurrentClockOut()),
+                    nonEmpty(c.getRequestedClockIn()),
+                    nonEmpty(c.getRequestedClockOut()),
+                    nonEmpty(c.getRequestedStatus()),
+                    c.getReason(),
+                    c.getStatus() != null ? c.getStatus() : "Pending",
+                    c.getRequestedAt() != null ? c.getRequestedAt().substring(0, Math.min(19, c.getRequestedAt().length())) : ""
+            });
         }
-    }
-
-    private void populateForm(int row) {
-        if (row < 0) {
-            clearForm();
-            return;
-        }
-        int modelRow = attendanceTable.convertRowIndexToModel(row);
-        String id = (String) attendanceTableModel.getValueAt(modelRow, 0);
-
-        Attendance a = null;
-        for (Attendance att : attendanceData) {
-            if (id.equals(att.getId())) {
-                a = att;
-                break;
-            }
-        }
-        if (a == null) {
-            a = store.findById(Integer.parseInt(id));
-        }
-        if (a == null) {
-            clearForm();
-            return;
-        }
-
-        for (int i = 0; i < nipCombo.getItemCount(); i++) {
-            String item = nipCombo.getItemAt(i);
-            if (item.startsWith(a.getNip() + " ")) {
-                nipCombo.setSelectedIndex(i);
-                break;
-            }
-        }
-        attDateField.setText(a.getAttendanceDate() != null ? a.getAttendanceDate() : "");
-        clockInField.setText(a.getClockIn() != null ? a.getClockIn() : "");
-        clockOutField.setText(a.getClockOut() != null ? a.getClockOut() : "");
-        statusCombo.setSelectedItem(a.getStatus());
-        workHoursField.setText(a.getWorkHours() != null ? a.getWorkHours() : "");
-        notesArea.setText(a.getNotes() != null ? a.getNotes() : "");
-
-        saveBtn.setEnabled(true);
-        deleteBtn.setEnabled(true);
-    }
-
-    private void clearForm() {
-        if (nipCombo != null) nipCombo.setSelectedIndex(0);
-        if (attDateField != null) attDateField.setText(LocalDate.now().format(DateTimeFormatter.ofPattern("yyyy-MM-dd")));
-        if (clockInField != null) clockInField.setText("");
-        if (clockOutField != null) clockOutField.setText("");
-        if (statusCombo != null) statusCombo.setSelectedIndex(0);
-        if (workHoursField != null) workHoursField.setText("");
-        if (notesArea != null) notesArea.setText("");
-        if (saveBtn != null) saveBtn.setEnabled(false);
-        if (deleteBtn != null) deleteBtn.setEnabled(false);
+        if (approveBtn != null) approveBtn.setEnabled(false);
+        if (rejectBtn != null) rejectBtn.setEnabled(false);
     }
 
     private void exportCsv() {
         JFileChooser fileChooser = new JFileChooser();
         fileChooser.setSelectedFile(new File("attendance.csv"));
-        int result = fileChooser.showSaveDialog(this);
-        if (result != JFileChooser.APPROVE_OPTION) return;
+        if (fileChooser.showSaveDialog(this) != JFileChooser.APPROVE_OPTION) return;
 
         File file = fileChooser.getSelectedFile();
-        try (PrintWriter pw = new PrintWriter(file, "UTF-8")) {
+        try (PrintWriter pw = new PrintWriter(file, StandardCharsets.UTF_8)) {
             pw.println("Date,NIP,Name,Clock In,Clock Out,Status,Work Hours,Notes");
             for (int i = 0; i < attendanceTableModel.getRowCount(); i++) {
                 StringBuilder sb = new StringBuilder();
                 for (int j = 1; j < attendanceTableModel.getColumnCount(); j++) {
                     if (sb.length() > 0) sb.append(",");
-                    String value = (String) attendanceTableModel.getValueAt(i, j);
+                    Object val = attendanceTableModel.getValueAt(i, j);
+                    String value = val != null ? val.toString() : "";
                     if (value.contains(",") || value.contains("\"")) {
                         value = "\"" + value.replace("\"", "\"\"") + "\"";
                     }
                     sb.append(value);
                 }
-                pw.println(sb.toString());
+                pw.println(sb);
             }
-            JOptionPane.showMessageDialog(this, "Exported to " + file.getAbsolutePath(), "Export CSV", JOptionPane.INFORMATION_MESSAGE);
+            ToastNotification.success(this, "Attendance exported to " + file.getName());
         } catch (Exception ex) {
-            JOptionPane.showMessageDialog(this, "Export failed: " + ex.getMessage(), "Error", JOptionPane.ERROR_MESSAGE);
+            ToastNotification.error(this, "Export failed: " + ex.getMessage());
         }
     }
 
-    @SuppressWarnings("unchecked")
-    // <editor-fold defaultstate="collapsed" desc="Generated Code">//GEN-BEGIN:initComponents
-    private void initComponents() {
+    private static JLabel lbl(String text) {
+        JLabel l = new JLabel(text);
+        l.setFont(AppTheme.FONT_SMALL_BOLD);
+        l.setForeground(AppTheme.TEXT_PRIMARY);
+        return l;
+    }
 
-        javax.swing.GroupLayout layout = new javax.swing.GroupLayout(this);
-        this.setLayout(layout);
-        layout.setHorizontalGroup(
-            layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
-            .addGap(0, 900, Short.MAX_VALUE)
-        );
-        layout.setVerticalGroup(
-            layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
-            .addGap(0, 700, Short.MAX_VALUE)
-        );
-    }// </editor-fold>//GEN-END:initComponents
-
-    // Variables declaration - do not modify//GEN-BEGIN:variables
-    // End of variables declaration//GEN-END:variables
+    private static String nonEmpty(String s) {
+        return (s == null || s.trim().isEmpty()) ? "\u2014" : s;
+    }
 }
