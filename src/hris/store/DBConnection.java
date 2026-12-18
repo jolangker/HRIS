@@ -2,6 +2,7 @@ package hris.store;
 
 import java.io.IOException;
 import java.net.URI;
+import java.net.URISyntaxException;
 import java.net.URLDecoder;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -281,8 +282,8 @@ public class DBConnection {
 
     private static Map<String, String> readEnvFile(String fileName) {
         Map<String, String> values = new HashMap<>();
-        Path path = Paths.get(fileName);
-        if (!Files.isRegularFile(path)) {
+        Path path = resolveEnvFilePath(fileName);
+        if (path == null) {
             return values;
         }
         try {
@@ -305,6 +306,29 @@ public class DBConnection {
         } catch (IOException ignored) {
         }
         return values;
+    }
+
+    private static Path resolveEnvFilePath(String fileName) {
+        List<Path> candidates = new ArrayList<>();
+        candidates.add(Paths.get(fileName));
+        try {
+            URI codeLoc = DBConnection.class.getProtectionDomain().getCodeSource().getLocation().toURI();
+            Path codePath = Paths.get(codeLoc);
+            Path codeDir = Files.isDirectory(codePath) ? codePath : codePath.getParent();
+            if (codeDir != null) {
+                candidates.add(codeDir.resolve(fileName));
+                if (codeDir.getParent() != null) {
+                    candidates.add(codeDir.getParent().resolve(fileName));
+                }
+            }
+        } catch (URISyntaxException | SecurityException | IllegalArgumentException ignored) {
+        }
+        for (Path candidate : candidates) {
+            if (candidate != null && Files.isRegularFile(candidate)) {
+                return candidate;
+            }
+        }
+        return null;
     }
 
     private static String firstNonBlank(String... values) {
