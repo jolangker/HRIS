@@ -456,7 +456,7 @@ public class ApprovalRequestStoreTest {
         java.sql.Connection conn = hris.store.DBConnection.getConnection();
         String sql = "INSERT INTO attendance_corrections (attendance_id, nip, current_clock_in, current_clock_out, current_status, requested_clock_in, requested_clock_out, requested_status, reason, status) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'Pending')";
         try (java.sql.PreparedStatement ps = conn.prepareStatement(sql)) {
-            ps.setString(1, c.getAttendanceId());
+            ps.setLong(1, Long.parseLong(c.getAttendanceId()));
             ps.setString(2, c.getNip());
             ps.setString(3, c.getCurrentClockIn());
             ps.setString(4, c.getCurrentClockOut());

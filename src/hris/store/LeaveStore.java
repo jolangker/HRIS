@@ -7,8 +7,6 @@ import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
-import java.sql.Statement;
-import java.sql.SQLIntegrityConstraintViolationException;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.time.temporal.ChronoUnit;
@@ -81,11 +79,11 @@ public class LeaveStore {
             // Insert leave request
             long leaveRequestId;
             String insertSql = "INSERT INTO leave_requests (nip, leave_type, start_date, end_date, total_days, reason, status) VALUES (?, ?, ?, ?, ?, ?, 'Pending')";
-            try (PreparedStatement ps = conn.prepareStatement(insertSql, Statement.RETURN_GENERATED_KEYS)) {
+            try (PreparedStatement ps = conn.prepareStatement(insertSql, new String[]{"id"})) {
                 ps.setString(1, request.getNip());
                 ps.setString(2, request.getLeaveType());
-                ps.setString(3, request.getStartDate());
-                ps.setString(4, request.getEndDate());
+                ps.setDate(3, DBConnection.toSqlDate(request.getStartDate()));
+                ps.setDate(4, DBConnection.toSqlDate(request.getEndDate()));
                 ps.setDouble(5, totalDays);
                 ps.setString(6, request.getReason());
                 ps.executeUpdate();
@@ -134,8 +132,8 @@ public class LeaveStore {
         }
         try (PreparedStatement ps = conn.prepareStatement(sql)) {
             ps.setString(1, nip);
-            ps.setString(2, endDate);
-            ps.setString(3, startDate);
+            ps.setDate(2, DBConnection.toSqlDate(endDate));
+            ps.setDate(3, DBConnection.toSqlDate(startDate));
             if (excludeId >= 0) {
                 ps.setLong(4, excludeId);
             }
@@ -266,7 +264,7 @@ public class LeaveStore {
         // Create default balance
         double defaultEntitlement = "Annual".equals(leaveType) ? 12.0 : 0.0;
         String insertSql = "INSERT INTO leave_balances (nip, leave_type, year, entitlement_days, used_days, pending_days) VALUES (?, ?, ?, ?, 0, 0)";
-        try (PreparedStatement ps = conn.prepareStatement(insertSql, Statement.RETURN_GENERATED_KEYS)) {
+        try (PreparedStatement ps = conn.prepareStatement(insertSql, new String[]{"id"})) {
             ps.setString(1, nip);
             ps.setString(2, leaveType);
             ps.setInt(3, year);
@@ -330,7 +328,7 @@ public class LeaveStore {
         // Update leave request
         String updateSql = "UPDATE leave_requests SET status = 'Approved', reviewed_at = ?, reviewed_by = ?, reviewer_notes = ? WHERE id = ?";
         try (PreparedStatement ps = conn.prepareStatement(updateSql)) {
-            ps.setString(1, now);
+            ps.setTimestamp(1, DBConnection.toSqlTimestamp(now));
             ps.setString(2, reviewedByNip);
             ps.setString(3, reviewerNotes);
             ps.setLong(4, leaveRequestId);
@@ -362,7 +360,7 @@ public class LeaveStore {
             String checkSql = "SELECT id, clock_in, clock_out FROM attendance WHERE nip = ? AND attendance_date = ?";
             try (PreparedStatement ps = conn.prepareStatement(checkSql)) {
                 ps.setString(1, request.getNip());
-                ps.setString(2, dateStr);
+                ps.setDate(2, DBConnection.toSqlDate(dateStr));
                 try (ResultSet rs = ps.executeQuery()) {
                     if (rs.next()) {
                         String clockIn = rs.getString("clock_in");
@@ -371,20 +369,18 @@ public class LeaveStore {
                             throw new IllegalStateException("Cannot approve leave: attendance already has clock-in/out for " + dateStr);
                         }
                         // Update existing empty attendance row
-                        String updateAttSql = "UPDATE attendance SET status = 'Leave', updated_at = CURRENT_TIMESTAMP WHERE id = ?";
+                        String updateAttSql = "UPDATE attendance SET status = 'Leave', updated_at = CURRENT_TIMESTAMP(0) WHERE id = ?";
                         try (PreparedStatement ups = conn.prepareStatement(updateAttSql)) {
                             ups.setLong(1, rs.getLong("id"));
                             ups.executeUpdate();
                         }
                     } else {
-                        // Insert new attendance row
-                        String insertAttSql = "INSERT INTO attendance (nip, attendance_date, status) VALUES (?, ?, 'Leave')";
+                        // Insert new attendance row without aborting PostgreSQL transaction on conflict
+                        String insertAttSql = "INSERT INTO attendance (nip, attendance_date, status) VALUES (?, ?, 'Leave') ON CONFLICT (nip, attendance_date) DO NOTHING";
                         try (PreparedStatement ips = conn.prepareStatement(insertAttSql)) {
                             ips.setString(1, request.getNip());
-                            ips.setString(2, dateStr);
+                            ips.setDate(2, DBConnection.toSqlDate(dateStr));
                             ips.executeUpdate();
-                        } catch (SQLIntegrityConstraintViolationException e) {
-                            // duplicate - ignore
                         }
                     }
                 }
@@ -415,7 +411,7 @@ public class LeaveStore {
         // Update leave request
         String updateSql = "UPDATE leave_requests SET status = 'Rejected', reviewed_at = ?, reviewed_by = ?, reviewer_notes = ? WHERE id = ?";
         try (PreparedStatement ps = conn.prepareStatement(updateSql)) {
-            ps.setString(1, now);
+            ps.setTimestamp(1, DBConnection.toSqlTimestamp(now));
             ps.setString(2, reviewedByNip);
             ps.setString(3, reviewerNotes);
             ps.setLong(4, leaveRequestId);
@@ -467,7 +463,7 @@ public class LeaveStore {
     public List<LeaveRequest> getUpcomingApprovedForNip(String nip, int limit) {
         List<LeaveRequest> list = new ArrayList<>();
         Connection conn = DBConnection.getConnection();
-        String sql = "SELECT l.*, s.full_name, reviewer.full_name AS reviewer_name FROM leave_requests l LEFT JOIN staff s ON l.nip = s.nip LEFT JOIN staff reviewer ON l.reviewed_by = reviewer.nip WHERE l.nip = ? AND l.status = 'Approved' AND l.start_date >= CURDATE() ORDER BY l.start_date ASC LIMIT ?";
+        String sql = "SELECT l.*, s.full_name, reviewer.full_name AS reviewer_name FROM leave_requests l LEFT JOIN staff s ON l.nip = s.nip LEFT JOIN staff reviewer ON l.reviewed_by = reviewer.nip WHERE l.nip = ? AND l.status = 'Approved' AND l.start_date >= CURRENT_DATE ORDER BY l.start_date ASC LIMIT ?";
         try (PreparedStatement ps = conn.prepareStatement(sql)) {
             ps.setString(1, nip);
             ps.setInt(2, limit);
@@ -483,6 +479,7 @@ public class LeaveStore {
     }
 
     public void reset() {
+        DBConnection.assertSafeForReset();
         Connection conn = DBConnection.getConnection();
         try (PreparedStatement ps = conn.prepareStatement("DELETE FROM leave_requests")) {
             ps.executeUpdate();

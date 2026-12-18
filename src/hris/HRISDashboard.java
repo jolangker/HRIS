@@ -6,6 +6,7 @@ import hris.model.Staff;
 import hris.store.ApprovalRequestStore;
 import hris.store.AttendanceCorrectionStore;
 import hris.store.AttendanceStore;
+import hris.store.DBConnection;
 import hris.store.LeaveStore;
 import hris.store.OvertimeStore;
 import hris.store.ReportsStore;
@@ -115,7 +116,11 @@ public class HRISDashboard extends JFrame {
     }
 
     private void buildShell() {
-        setTitle("DeskHR");
+        String title = "DeskHR — PT. Trimitra Prawara Goldland, Tbk";
+        if (!DBConnection.isProd()) {
+            title += " [DEV]";
+        }
+        setTitle(title);
         setDefaultCloseOperation(WindowConstants.EXIT_ON_CLOSE);
         setSize(1344, 756);
         setMinimumSize(new Dimension(1060, 680));
@@ -144,17 +149,27 @@ public class HRISDashboard extends JFrame {
         sidebar.setBorder(BorderFactory.createMatteBorder(0, 0, 0, 1, AppTheme.BORDER));
 
         // Brand Header (aligned with top bar height)
-        JPanel brandPanel = new JPanel(new FlowLayout(FlowLayout.LEFT, 10, 0));
+        JPanel brandPanel = new JPanel(new BorderLayout(10, 0));
         brandPanel.setBackground(AppTheme.SURFACE);
         brandPanel.setPreferredSize(new Dimension(236, 68));
-        brandPanel.setBorder(new EmptyBorder(18, 16, 16, 16));
+        brandPanel.setBorder(new EmptyBorder(14, 16, 14, 14));
 
         JLabel brandIcon = new JLabel(Icons.brand(30));
+        JPanel brandText = new JPanel();
+        brandText.setLayout(new BoxLayout(brandText, BoxLayout.Y_AXIS));
+        brandText.setOpaque(false);
+
         JLabel brandTitle = new JLabel("DeskHR");
-        brandTitle.setFont(AppTheme.sansBold(18f));
+        brandTitle.setFont(AppTheme.sansBold(17f));
         brandTitle.setForeground(AppTheme.TEXT_PRIMARY);
-        brandPanel.add(brandIcon);
-        brandPanel.add(brandTitle);
+        JLabel brandCompany = new JLabel("Trimitra Prawara Goldland");
+        brandCompany.setFont(AppTheme.sans(11f));
+        brandCompany.setForeground(AppTheme.TEXT_MUTED);
+        brandText.add(brandTitle);
+        brandText.add(brandCompany);
+
+        brandPanel.add(brandIcon, BorderLayout.WEST);
+        brandPanel.add(brandText, BorderLayout.CENTER);
         sidebar.add(brandPanel, BorderLayout.NORTH);
 
         // Navigation List

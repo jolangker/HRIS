@@ -3,3 +3,10 @@
 /nbproject/private/
 .superpowers/
 .worktrees/
+.env
+.env.*
+!.env.example
+!.env.*.example
+.neon
+db.properties
+

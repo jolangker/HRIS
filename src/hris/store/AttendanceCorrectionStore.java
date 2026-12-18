@@ -6,7 +6,6 @@ import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
-import java.sql.Statement;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
@@ -25,8 +24,8 @@ public class AttendanceCorrectionStore {
         try {
             conn.setAutoCommit(false);
             long correctionId;
-            try (PreparedStatement ps = conn.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS)) {
-                ps.setString(1, c.getAttendanceId());
+            try (PreparedStatement ps = conn.prepareStatement(sql, new String[]{"id"})) {
+                ps.setLong(1, Long.parseLong(c.getAttendanceId()));
                 ps.setString(2, c.getNip());
                 ps.setString(3, c.getCurrentClockIn());
                 ps.setString(4, c.getCurrentClockOut());
@@ -134,6 +133,7 @@ public class AttendanceCorrectionStore {
     }
 
     public void reset() {
+        DBConnection.assertSafeForReset();
         Connection conn = DBConnection.getConnection();
         try (PreparedStatement ps = conn.prepareStatement("DELETE FROM attendance_corrections")) {
             ps.executeUpdate();

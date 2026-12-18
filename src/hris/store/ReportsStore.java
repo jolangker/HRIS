@@ -22,14 +22,14 @@ public class ReportsStore {
             "FROM attendance a " +
             "LEFT JOIN staff s ON a.nip = s.nip " +
             "WHERE a.attendance_date BETWEEN ? AND ? " +
-            "  AND (? IS NULL OR s.department = ?) " +
-            "  AND (? IS NULL OR a.nip = ?) " +
-            "  AND (? IS NULL OR a.status = ?) " +
+            "  AND (CAST(? AS VARCHAR) IS NULL OR s.department = ?) " +
+            "  AND (CAST(? AS VARCHAR) IS NULL OR a.nip = ?) " +
+            "  AND (CAST(? AS VARCHAR) IS NULL OR a.status = ?) " +
             "ORDER BY a.attendance_date DESC, s.full_name";
         String[] headers = {"Date", "NIP", "Name", "Department", "Clock In", "Clock Out", "Status", "Work Hours", "Notes"};
         return executeQuery(sql, headers, stmt -> {
-            stmt.setString(1, start);
-            stmt.setString(2, end);
+            stmt.setDate(1, DBConnection.toSqlDate(start));
+            stmt.setDate(2, DBConnection.toSqlDate(end));
             setFilterParam(stmt, 3, dept);
             setFilterParam(stmt, 5, nip);
             setFilterParam(stmt, 7, status);
@@ -45,12 +45,12 @@ public class ReportsStore {
             "       SUM(CASE WHEN a.status = 'Late'    THEN 1 ELSE 0 END) AS late_days, " +
             "       SUM(CASE WHEN a.status = 'Absent'  THEN 1 ELSE 0 END) AS absent_days, " +
             "       SUM(CASE WHEN a.status = 'Leave'   THEN 1 ELSE 0 END) AS leave_days, " +
-            "       COALESCE(SUM(CASE WHEN a.work_hours REGEXP '^[0-9]+(\\.[0-9]+)?$' THEN CAST(a.work_hours AS DECIMAL(5,2)) ELSE 0 END), 0) AS total_hours " +
+            "       COALESCE(SUM(CASE WHEN a.work_hours ~ '^[0-9]+(\\.[0-9]+)?$' THEN CAST(a.work_hours AS DECIMAL(5,2)) ELSE 0 END), 0) AS total_hours " +
             "FROM attendance a " +
             "LEFT JOIN staff s ON a.nip = s.nip " +
-            "WHERE YEAR(a.attendance_date) = ? AND MONTH(a.attendance_date) = ? " +
-            "  AND (? IS NULL OR s.department = ?) " +
-            "  AND (? IS NULL OR a.nip = ?) " +
+            "WHERE EXTRACT(YEAR FROM a.attendance_date) = ? AND EXTRACT(MONTH FROM a.attendance_date) = ? " +
+            "  AND (CAST(? AS VARCHAR) IS NULL OR s.department = ?) " +
+            "  AND (CAST(? AS VARCHAR) IS NULL OR a.nip = ?) " +
             "GROUP BY a.nip, s.full_name, s.department " +
             "ORDER BY s.full_name";
         String[] headers = {"NIP", "Name", "Department", "Total Days", "Present", "Late", "Absent", "Leave", "Total Hours"};
@@ -71,13 +71,13 @@ public class ReportsStore {
             "LEFT JOIN staff s ON a.nip = s.nip " +
             "WHERE a.attendance_date BETWEEN ? AND ? " +
             "  AND a.status = 'Late' " +
-            "  AND (? IS NULL OR s.department = ?) " +
-            "  AND (? IS NULL OR a.nip = ?) " +
+            "  AND (CAST(? AS VARCHAR) IS NULL OR s.department = ?) " +
+            "  AND (CAST(? AS VARCHAR) IS NULL OR a.nip = ?) " +
             "ORDER BY a.attendance_date DESC, s.full_name";
         String[] headers = {"Date", "NIP", "Name", "Department", "Clock In", "Clock Out", "Work Hours", "Notes"};
         return executeQuery(sql, headers, stmt -> {
-            stmt.setString(1, start);
-            stmt.setString(2, end);
+            stmt.setDate(1, DBConnection.toSqlDate(start));
+            stmt.setDate(2, DBConnection.toSqlDate(end));
             setFilterParam(stmt, 3, dept);
             setFilterParam(stmt, 5, nip);
         });
@@ -92,9 +92,9 @@ public class ReportsStore {
             "FROM leave_balances lb " +
             "LEFT JOIN staff s ON lb.nip = s.nip " +
             "WHERE lb.year = ? " +
-            "  AND (? IS NULL OR s.department = ?) " +
-            "  AND (? IS NULL OR lb.nip = ?) " +
-            "  AND (? IS NULL OR lb.leave_type = ?) " +
+            "  AND (CAST(? AS VARCHAR) IS NULL OR s.department = ?) " +
+            "  AND (CAST(? AS VARCHAR) IS NULL OR lb.nip = ?) " +
+            "  AND (CAST(? AS VARCHAR) IS NULL OR lb.leave_type = ?) " +
             "ORDER BY s.full_name, lb.leave_type";
         String[] headers = {"NIP", "Name", "Department", "Leave Type", "Year", "Entitlement", "Used", "Pending", "Remaining"};
         return executeQuery(sql, headers, stmt -> {
@@ -115,15 +115,15 @@ public class ReportsStore {
             "FROM leave_requests lr " +
             "LEFT JOIN staff s ON lr.nip = s.nip " +
             "WHERE lr.start_date BETWEEN ? AND ? " +
-            "  AND (? IS NULL OR s.department = ?) " +
-            "  AND (? IS NULL OR lr.nip = ?) " +
-            "  AND (? IS NULL OR lr.status = ?) " +
-            "  AND (? IS NULL OR lr.leave_type = ?) " +
+            "  AND (CAST(? AS VARCHAR) IS NULL OR s.department = ?) " +
+            "  AND (CAST(? AS VARCHAR) IS NULL OR lr.nip = ?) " +
+            "  AND (CAST(? AS VARCHAR) IS NULL OR lr.status = ?) " +
+            "  AND (CAST(? AS VARCHAR) IS NULL OR lr.leave_type = ?) " +
             "ORDER BY lr.requested_at DESC";
         String[] headers = {"NIP", "Name", "Department", "Leave Type", "Start Date", "End Date", "Total Days", "Reason", "Status", "Requested At", "Reviewed At", "Reviewer Notes"};
         return executeQuery(sql, headers, stmt -> {
-            stmt.setString(1, start);
-            stmt.setString(2, end);
+            stmt.setDate(1, DBConnection.toSqlDate(start));
+            stmt.setDate(2, DBConnection.toSqlDate(end));
             setFilterParam(stmt, 3, dept);
             setFilterParam(stmt, 5, nip);
             setFilterParam(stmt, 7, status);
@@ -140,14 +140,14 @@ public class ReportsStore {
             "FROM overtime_requests o " +
             "LEFT JOIN staff s ON o.nip = s.nip " +
             "WHERE o.overtime_date BETWEEN ? AND ? " +
-            "  AND (? IS NULL OR s.department = ?) " +
-            "  AND (? IS NULL OR o.nip = ?) " +
-            "  AND (? IS NULL OR o.status = ?) " +
+            "  AND (CAST(? AS VARCHAR) IS NULL OR s.department = ?) " +
+            "  AND (CAST(? AS VARCHAR) IS NULL OR o.nip = ?) " +
+            "  AND (CAST(? AS VARCHAR) IS NULL OR o.status = ?) " +
             "ORDER BY o.overtime_date DESC";
         String[] headers = {"NIP", "Name", "Department", "Overtime Date", "Start Time", "End Time", "Duration (hrs)", "Reason", "Status", "Requested At", "Reviewed At"};
         return executeQuery(sql, headers, stmt -> {
-            stmt.setString(1, start);
-            stmt.setString(2, end);
+            stmt.setDate(1, DBConnection.toSqlDate(start));
+            stmt.setDate(2, DBConnection.toSqlDate(end));
             setFilterParam(stmt, 3, dept);
             setFilterParam(stmt, 5, nip);
             setFilterParam(stmt, 7, status);
@@ -167,13 +167,13 @@ public class ReportsStore {
             "FROM overtime_requests o " +
             "LEFT JOIN staff s ON o.nip = s.nip " +
             "WHERE o.overtime_date BETWEEN ? AND ? " +
-            "  AND (? IS NULL OR s.department = ?) " +
+            "  AND (CAST(? AS VARCHAR) IS NULL OR s.department = ?) " +
             "GROUP BY s.department " +
             "ORDER BY total_hours DESC";
         String[] headers = {"Department", "Total Requests", "Total Hours", "Approved", "Rejected", "Pending", "Cancelled"};
         return executeQuery(sql, headers, stmt -> {
-            stmt.setString(1, start);
-            stmt.setString(2, end);
+            stmt.setDate(1, DBConnection.toSqlDate(start));
+            stmt.setDate(2, DBConnection.toSqlDate(end));
             setFilterParam(stmt, 3, dept);
         });
     }
@@ -185,10 +185,10 @@ public class ReportsStore {
             "       hire_date, address, status, gender, birth_date, " +
             "       salary, employment_type, reporting_manager, role " +
             "FROM staff " +
-            "WHERE (? IS NULL OR department = ?) " +
-            "  AND (? IS NULL OR nip = ?) " +
-            "  AND (? IS NULL OR status = ?) " +
-            "  AND (? IS NULL OR role = ?) " +
+            "WHERE (CAST(? AS VARCHAR) IS NULL OR department = ?) " +
+            "  AND (CAST(? AS VARCHAR) IS NULL OR nip = ?) " +
+            "  AND (CAST(? AS VARCHAR) IS NULL OR status = ?) " +
+            "  AND (CAST(? AS VARCHAR) IS NULL OR role = ?) " +
             "ORDER BY full_name";
         String[] headers = {"NIP", "Full Name", "Position", "Department", "Email", "Phone", "Hire Date", "Address", "Status", "Gender", "Birth Date", "Salary", "Employment Type", "Reporting Manager", "Role"};
         return executeQuery(sql, headers, stmt -> {
@@ -208,8 +208,8 @@ public class ReportsStore {
             "       SUM(CASE WHEN gender = 'Male'     THEN 1 ELSE 0 END) AS male_count, " +
             "       SUM(CASE WHEN gender = 'Female'   THEN 1 ELSE 0 END) AS female_count " +
             "FROM staff " +
-            "WHERE (? IS NULL OR department = ?) " +
-            "  AND (? IS NULL OR status = ?) " +
+            "WHERE (CAST(? AS VARCHAR) IS NULL OR department = ?) " +
+            "  AND (CAST(? AS VARCHAR) IS NULL OR status = ?) " +
             "GROUP BY department " +
             "ORDER BY total_employees DESC";
         String[] headers = {"Department", "Total Employees", "Active", "Inactive", "Male", "Female"};
@@ -220,6 +220,7 @@ public class ReportsStore {
     }
 
     public void reset() {
+        DBConnection.assertSafeForReset();
         Connection conn = DBConnection.getConnection();
         String[] tables = {"approval_requests", "attendance_corrections", "leave_balances",
                            "leave_requests", "overtime_requests", "attendance"};

@@ -43,9 +43,9 @@ public class JasperExportTest {
         System.out.println("\n-- Export with Mock / Real Data --");
         String[] headers = {"NIP", "Full Name", "Department", "Role", "Status"};
         List<Object[]> rows = new ArrayList<>();
-        rows.add(new Object[]{"EMP001", "John Doe", "IT", "Developer", "Active"});
-        rows.add(new Object[]{"EMP002", "Jane Smith", "HR", "Manager", "Active"});
-        rows.add(new Object[]{"EMP003", "Bob Johnson", "Finance", "Staff", "Inactive"});
+        rows.add(new Object[]{"EMP001", "Bayu", "Operations", "Admin", "Active"});
+        rows.add(new Object[]{"EMP002", "Nabillah Hasan", "Finance", "Staff", "Active"});
+        rows.add(new Object[]{"EMP003", "Alfi Alifvia", "Legal", "Staff", "Active"});
 
         ReportResult result = new ReportResult(headers, rows);
         JasperExportService service = new JasperExportService();

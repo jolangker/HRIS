@@ -6,7 +6,6 @@ import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
-import java.sql.SQLIntegrityConstraintViolationException;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -35,19 +34,21 @@ public class StaffStore {
 
         String sql = "INSERT INTO staff (nip, full_name, position, department, email, phone, hire_date, address, status, gender, birth_date, salary, employment_type, reporting_manager, password_hash, role) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)";
         try (PreparedStatement ps = conn.prepareStatement(sql)) {
-            Object[][] seed = {
-                {"EMP001", "John Doe", "Manager", "IT", "john.doe@company.com", "+62811111111", "2020-01-15", "Jl. Sudirman No. 1, Jakarta", "Active", "Male", "1985-06-20", "15000000", "Full-Time", null, hashPassword("password123"), "Admin"},
-                {"EMP002", "Jane Smith", "HR Officer", "HR", "jane.smith@company.com", "+62812222222", "2021-03-10", "Jl. Thamrin No. 5, Jakarta", "Active", "Female", "1990-11-05", "12000000", "Full-Time", "EMP001", hashPassword("password123"), "Staff"},
-                {"EMP003", "Bob Johnson", "Developer", "IT", "bob.johnson@company.com", "+62813333333", "2022-06-01", "Jl. Kuningan No. 10, Jakarta", "Active", "Male", "1995-02-14", "10000000", "Probation", "EMP001", hashPassword("password123"), "Staff"},
-                {"EMP004", "Alice Brown", "Accountant", "Finance", "alice.brown@company.com", "+62814444444", "2023-01-20", "Jl. Gatot Subroto No. 8, Jakarta", "Active", "Female", "1992-08-30", "11000000", "Contract", "EMP001", hashPassword("password123"), "Staff"},
-                {"EMP005", "Charlie Lee", "Marketing Lead", "Marketing", "charlie.lee@company.com", "+62815555555", "2021-09-12", "Jl. Casablanca No. 3, Jakarta", "Active", "Male", "1988-04-18", "13000000", "Full-Time", null, hashPassword("password123"), "Staff"}
+            String[][] seed = {
+                {"EMP001", "Bayu", "Manager", "Operations", "bayu@trimitraprawaraland.co.id", "+628131795441", "2020-01-15", "Jl. H. Junaedi No. 1, Cipete Selatan, Jakarta Selatan", "Active", "Male", "1985-06-20", "15000000", "Full-Time", null, hashPassword("password123"), "Admin"},
+                {"EMP002", "Nabillah Hasan", "Finance Officer", "Finance", "nabillah.hasan@trimitraprawaraland.co.id", "+6281296639232", "2021-03-10", "Jl. Kemang Raya No. 12, Jakarta Selatan", "Active", "Female", "1994-11-05", "11000000", "Full-Time", "EMP001", hashPassword("password123"), "Staff"},
+                {"EMP003", "Alfi Alifvia", "Legal & Compliance Specialist", "Legal", "alfi.alifvia@trimitraprawaraland.co.id", "+6288291503053", "2022-06-01", "Jl. Fatmawati No. 18, Jakarta Selatan", "Active", "Female", "1995-02-14", "11500000", "Full-Time", "EMP001", hashPassword("password123"), "Staff"},
+                {"EMP004", "Ahmad Sarwenda", "Tax Specialist", "Tax", "ahmad.sarwenda@trimitraprawaraland.co.id", "+6281290911440", "2022-09-20", "Jl. Ampera Raya No. 8, Jakarta Selatan", "Active", "Male", "1992-08-30", "11500000", "Full-Time", "EMP001", hashPassword("password123"), "Staff"},
+                {"EMP005", "Supriatna", "Operations Lead", "Operations", "supriatna@trimitraprawaraland.co.id", "+6285773152620", "2021-09-12", "Jl. Antasari No. 25, Jakarta Selatan", "Active", "Male", "1988-04-18", "13000000", "Full-Time", null, hashPassword("password123"), "Staff"}
             };
-            for (Object[] row : seed) {
+            for (String[] row : seed) {
                 for (int i = 0; i < row.length; i++) {
-                    if (row[i] == null) {
+                    if (i == 6 || i == 10) {
+                        setNullableDate(ps, i + 1, row[i]);
+                    } else if (row[i] == null) {
                         ps.setNull(i + 1, java.sql.Types.VARCHAR);
                     } else {
-                        ps.setString(i + 1, (String) row[i]);
+                        ps.setString(i + 1, row[i]);
                     }
                 }
                 ps.executeUpdate();
@@ -81,9 +82,11 @@ public class StaffStore {
             ps.setString(15, staff.getPasswordHash());
             ps.setString(16, staff.getRole());
             ps.executeUpdate();
-        } catch (SQLIntegrityConstraintViolationException e) {
-            // duplicate NIP - silently ignore (same as current behavior)
         } catch (SQLException e) {
+            if (DBConnection.isUniqueViolation(e)) {
+                // duplicate NIP or email - silently ignore
+                return;
+            }
             throw new RuntimeException("Failed to add staff", e);
         }
     }
@@ -127,7 +130,7 @@ public class StaffStore {
 
     public Staff findByEmail(String email) {
         Connection conn = DBConnection.getConnection();
-        String sql = "SELECT nip, full_name, position, department, email, phone, hire_date, address, status, gender, birth_date, salary, employment_type, reporting_manager, password_hash, role FROM staff WHERE email=?";
+        String sql = "SELECT nip, full_name, position, department, email, phone, hire_date, address, status, gender, birth_date, salary, employment_type, reporting_manager, password_hash, role FROM staff WHERE LOWER(email)=LOWER(?)";
         try (PreparedStatement ps = conn.prepareStatement(sql)) {
             ps.setString(1, email);
             try (ResultSet rs = ps.executeQuery()) {
@@ -171,7 +174,7 @@ public class StaffStore {
     public List<Staff> getAll() {
         List<Staff> list = new ArrayList<>();
         Connection conn = DBConnection.getConnection();
-        String sql = "SELECT nip, full_name, position, department, email, phone, hire_date, address, status, gender, birth_date, salary, employment_type, reporting_manager, password_hash, role FROM staff";
+        String sql = "SELECT nip, full_name, position, department, email, phone, hire_date, address, status, gender, birth_date, salary, employment_type, reporting_manager, password_hash, role FROM staff ORDER BY nip ASC";
         try (PreparedStatement ps = conn.prepareStatement(sql);
              ResultSet rs = ps.executeQuery()) {
             while (rs.next()) {
@@ -190,7 +193,7 @@ public class StaffStore {
         String kw = "%" + keyword.trim() + "%";
         List<Staff> list = new ArrayList<>();
         Connection conn = DBConnection.getConnection();
-        String sql = "SELECT nip, full_name, position, department, email, phone, hire_date, address, status, gender, birth_date, salary, employment_type, reporting_manager, password_hash, role FROM staff WHERE LOWER(nip) LIKE ? OR LOWER(full_name) LIKE ? OR LOWER(department) LIKE ? OR LOWER(position) LIKE ? OR LOWER(email) LIKE ? OR LOWER(role) LIKE ?";
+        String sql = "SELECT nip, full_name, position, department, email, phone, hire_date, address, status, gender, birth_date, salary, employment_type, reporting_manager, password_hash, role FROM staff WHERE LOWER(nip) LIKE ? OR LOWER(full_name) LIKE ? OR LOWER(department) LIKE ? OR LOWER(position) LIKE ? OR LOWER(email) LIKE ? OR LOWER(role) LIKE ? ORDER BY nip ASC";
         try (PreparedStatement ps = conn.prepareStatement(sql)) {
             ps.setString(1, kw.toLowerCase());
             ps.setString(2, kw.toLowerCase());
@@ -240,6 +243,7 @@ public class StaffStore {
     }
 
     public void reset() {
+        DBConnection.assertSafeForReset();
         Connection conn = DBConnection.getConnection();
         try (PreparedStatement ps = conn.prepareStatement("DELETE FROM staff")) {
             ps.executeUpdate();
@@ -269,10 +273,10 @@ public class StaffStore {
     }
 
     private void setNullableDate(PreparedStatement ps, int index, String dateStr) throws SQLException {
-        if (dateStr == null || dateStr.isEmpty()) {
+        if (dateStr == null || dateStr.trim().isEmpty()) {
             ps.setNull(index, java.sql.Types.DATE);
         } else {
-            ps.setString(index, dateStr);
+            ps.setDate(index, DBConnection.toSqlDate(dateStr));
         }
     }
 

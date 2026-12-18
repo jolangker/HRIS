@@ -41,21 +41,21 @@
 				<textElement verticalAlignment="Middle">
 					<font fontName="Segoe UI" size="18" isBold="true"/>
 				</textElement>
-				<text><![CDATA[PT. DeskHR Solutions]]></text>
+				<text><![CDATA[PT. Trimitra Prawara Goldland, Tbk]]></text>
 			</staticText>
 			<staticText>
 				<reportElement x="0" y="33" width="450" height="14" forecolor="#333333" uuid="1a2b3c4d-5e6f-7a8b-9c0d-1e2f3a4b5c6b"/>
 				<textElement verticalAlignment="Middle">
 					<font fontName="Segoe UI" size="9"/>
 				</textElement>
-				<text><![CDATA[Jl. Jenderal Sudirman Kav. 28, South Jakarta 12190]]></text>
+				<text><![CDATA[Jl. H. Junaedi No. 1, Cipete Selatan, Jakarta Selatan]]></text>
 			</staticText>
 			<staticText>
 				<reportElement x="0" y="47" width="450" height="14" forecolor="#333333" uuid="1a2b3c4d-5e6f-7a8b-9c0d-1e2f3a4b5c6c"/>
 				<textElement verticalAlignment="Middle">
 					<font fontName="Segoe UI" size="9"/>
 				</textElement>
-				<text><![CDATA[Phone: (021) 5678-9012  |  Email: corporate@deskhrsolutions.co.id]]></text>
+				<text><![CDATA[Email: info@trimitraprawaraland.co.id  |  Jakarta Selatan]]></text>
 			</staticText>
 
 			<!-- Right-side Report Metadata -->

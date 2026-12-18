@@ -67,8 +67,8 @@ public class StaffStoreTest {
     private static void testSearchByName() {
         StaffStore store = new StaffStore();
         store.reset();
-        check("search by name finds John Doe and Johnson", store.search("John").size() == 2);
-        check("search case insensitive", store.search("john").size() == 2);
+        check("search by name finds Nabillah Hasan", store.search("Hasan").size() == 1);
+        check("search case insensitive", store.search("hasan").size() == 1);
     }
 
     private static void testSearchByNip() {
@@ -80,7 +80,7 @@ public class StaffStoreTest {
     private static void testSearchByDepartment() {
         StaffStore store = new StaffStore();
         store.reset();
-        check("search by department finds IT staff", store.search("IT").size() == 3);
+        check("search by department finds Operations staff", store.search("Operations").size() == 2);
     }
 
     private static void testUpdateStaff() {
@@ -110,7 +110,7 @@ public class StaffStoreTest {
     private static void testSearchByEmail() {
         StaffStore store = new StaffStore();
         store.reset();
-        check("search by email finds john.doe", store.search("john.doe@company.com").size() == 1);
+        check("search by email finds bayu", store.search("bayu@trimitraprawaraland.co.id").size() == 1);
     }
 
     private static void testSearchByRole() {
@@ -124,15 +124,17 @@ public class StaffStoreTest {
         StaffStore store = new StaffStore();
         store.reset();
         store.updatePassword("EMP001", "newpass456");
-        Staff s = store.findByEmail("john.doe@company.com");
+        Staff s = store.findByEmail("bayu@trimitraprawaraland.co.id");
         check("password hash changed after update", s != null && s.getPasswordHash() != null && !s.getPasswordHash().isEmpty());
     }
 
     private static void testFindByEmail() {
         StaffStore store = new StaffStore();
         store.reset();
-        Staff s = store.findByEmail("jane.smith@company.com");
+        Staff s = store.findByEmail("nabillah.hasan@trimitraprawaraland.co.id");
         check("findByEmail returns correct staff", s != null && "EMP002".equals(s.getNip()));
-        check("findByEmail returns null for unknown", store.findByEmail("unknown@test.com") == null);
+        Staff sUpper = store.findByEmail("Bayu@TrimitraPrawaraLand.co.id");
+        check("findByEmail is case-insensitive", sUpper != null && "EMP001".equals(sUpper.getNip()));
+        check("findByEmail returns null for unknown", store.findByEmail("unknown@trimitraprawaraland.co.id") == null);
     }
 }

@@ -6,7 +6,6 @@ import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
-import java.sql.SQLIntegrityConstraintViolationException;
 import java.time.Duration;
 import java.time.LocalDate;
 import java.time.LocalTime;
@@ -98,7 +97,7 @@ public class AttendanceStore {
         String sql = "SELECT id, nip, attendance_date, clock_in, clock_out, status, work_hours, notes FROM attendance WHERE nip = ? AND attendance_date = ?";
         try (PreparedStatement ps = conn.prepareStatement(sql)) {
             ps.setString(1, nip);
-            ps.setString(2, todayStr);
+            ps.setDate(2, DBConnection.toSqlDate(todayStr));
             try (ResultSet rs = ps.executeQuery()) {
                 if (rs.next()) {
                     return mapRow(rs);
@@ -137,32 +136,34 @@ public class AttendanceStore {
         String sql = "INSERT INTO attendance (nip, attendance_date, clock_in, clock_out, status, work_hours, notes) VALUES (?, ?, ?, ?, ?, ?, ?)";
         try (PreparedStatement ps = conn.prepareStatement(sql)) {
             ps.setString(1, a.getNip());
-            ps.setString(2, a.getAttendanceDate());
+            ps.setDate(2, DBConnection.toSqlDate(a.getAttendanceDate()));
             ps.setString(3, a.getClockIn());
             ps.setString(4, a.getClockOut());
             ps.setString(5, a.getStatus());
             ps.setString(6, a.getWorkHours());
             ps.setString(7, a.getNotes());
             ps.executeUpdate();
-        } catch (SQLIntegrityConstraintViolationException e) {
-            // duplicate NIP + date - silently ignore
         } catch (SQLException e) {
+            if (DBConnection.isUniqueViolation(e)) {
+                // duplicate NIP + date - silently ignore
+                return;
+            }
             throw new RuntimeException("Failed to add attendance", e);
         }
     }
 
     public void update(Attendance a) {
         Connection conn = DBConnection.getConnection();
-        String sql = "UPDATE attendance SET nip=?, attendance_date=?, clock_in=?, clock_out=?, status=?, work_hours=?, notes=?, updated_at=CURRENT_TIMESTAMP WHERE id=?";
+        String sql = "UPDATE attendance SET nip=?, attendance_date=?, clock_in=?, clock_out=?, status=?, work_hours=?, notes=?, updated_at=CURRENT_TIMESTAMP(0) WHERE id=?";
         try (PreparedStatement ps = conn.prepareStatement(sql)) {
             ps.setString(1, a.getNip());
-            ps.setString(2, a.getAttendanceDate());
+            ps.setDate(2, DBConnection.toSqlDate(a.getAttendanceDate()));
             ps.setString(3, a.getClockIn());
             ps.setString(4, a.getClockOut());
             ps.setString(5, a.getStatus());
             ps.setString(6, a.getWorkHours());
             ps.setString(7, a.getNotes());
-            ps.setString(8, a.getId());
+            ps.setLong(8, Long.parseLong(a.getId()));
             ps.executeUpdate();
         } catch (SQLException e) {
             throw new RuntimeException("Failed to update attendance", e);
@@ -171,14 +172,14 @@ public class AttendanceStore {
 
     public void updateById(String id, String clockIn, String clockOut, String status, String workHours, String notes) {
         Connection conn = DBConnection.getConnection();
-        String sql = "UPDATE attendance SET clock_in=?, clock_out=?, status=?, work_hours=?, notes=?, updated_at=CURRENT_TIMESTAMP WHERE id=?";
+        String sql = "UPDATE attendance SET clock_in=?, clock_out=?, status=?, work_hours=?, notes=?, updated_at=CURRENT_TIMESTAMP(0) WHERE id=?";
         try (PreparedStatement ps = conn.prepareStatement(sql)) {
             ps.setString(1, clockIn);
             ps.setString(2, clockOut);
             ps.setString(3, status);
             ps.setString(4, workHours);
             ps.setString(5, notes);
-            ps.setString(6, id);
+            ps.setLong(6, Long.parseLong(id));
             ps.executeUpdate();
         } catch (SQLException e) {
             throw new RuntimeException("Failed to update attendance", e);
@@ -237,8 +238,8 @@ public class AttendanceStore {
         Connection conn = DBConnection.getConnection();
         String sql = "SELECT a.id, a.nip, a.attendance_date, a.clock_in, a.clock_out, a.status, a.work_hours, a.notes, s.full_name FROM attendance a LEFT JOIN staff s ON a.nip = s.nip WHERE a.attendance_date >= ? AND a.attendance_date <= ? ORDER BY a.attendance_date DESC, a.nip ASC";
         try (PreparedStatement ps = conn.prepareStatement(sql)) {
-            ps.setString(1, startDate);
-            ps.setString(2, endDate);
+            ps.setDate(1, DBConnection.toSqlDate(startDate));
+            ps.setDate(2, DBConnection.toSqlDate(endDate));
             try (ResultSet rs = ps.executeQuery()) {
                 while (rs.next()) {
                     Attendance att = mapRow(rs);
@@ -259,7 +260,7 @@ public class AttendanceStore {
         String kw = "%" + keyword.trim() + "%";
         List<Attendance> list = new ArrayList<>();
         Connection conn = DBConnection.getConnection();
-        String sql = "SELECT a.id, a.nip, a.attendance_date, a.clock_in, a.clock_out, a.status, a.work_hours, a.notes, s.full_name FROM attendance a LEFT JOIN staff s ON a.nip = s.nip WHERE LOWER(a.nip) LIKE ? OR LOWER(IFNULL(s.full_name, '')) LIKE ? OR LOWER(a.attendance_date) LIKE ? OR LOWER(IFNULL(a.status, '')) LIKE ? ORDER BY a.attendance_date DESC";
+        String sql = "SELECT a.id, a.nip, a.attendance_date, a.clock_in, a.clock_out, a.status, a.work_hours, a.notes, s.full_name FROM attendance a LEFT JOIN staff s ON a.nip = s.nip WHERE LOWER(a.nip) LIKE ? OR LOWER(COALESCE(s.full_name, '')) LIKE ? OR CAST(a.attendance_date AS TEXT) LIKE ? OR LOWER(COALESCE(a.status, '')) LIKE ? ORDER BY a.attendance_date DESC";
         try (PreparedStatement ps = conn.prepareStatement(sql)) {
             ps.setString(1, kw.toLowerCase());
             ps.setString(2, kw.toLowerCase());
@@ -302,8 +303,8 @@ public class AttendanceStore {
         String sql = "SELECT a.id, a.nip, a.attendance_date, a.clock_in, a.clock_out, a.status, a.work_hours, a.notes, s.full_name FROM attendance a LEFT JOIN staff s ON a.nip = s.nip WHERE a.nip = ? AND a.attendance_date >= ? AND a.attendance_date <= ? ORDER BY a.attendance_date DESC";
         try (PreparedStatement ps = conn.prepareStatement(sql)) {
             ps.setString(1, nip);
-            ps.setString(2, startDate);
-            ps.setString(3, endDate);
+            ps.setDate(2, DBConnection.toSqlDate(startDate));
+            ps.setDate(3, DBConnection.toSqlDate(endDate));
             try (ResultSet rs = ps.executeQuery()) {
                 while (rs.next()) {
                     Attendance att = mapRow(rs);
@@ -324,7 +325,7 @@ public class AttendanceStore {
         String kw = "%" + keyword.trim() + "%";
         List<Attendance> list = new ArrayList<>();
         Connection conn = DBConnection.getConnection();
-        String sql = "SELECT a.id, a.nip, a.attendance_date, a.clock_in, a.clock_out, a.status, a.work_hours, a.notes, s.full_name FROM attendance a LEFT JOIN staff s ON a.nip = s.nip WHERE a.nip = ? AND (LOWER(a.attendance_date) LIKE ? OR LOWER(IFNULL(a.status, '')) LIKE ? OR LOWER(IFNULL(a.notes, '')) LIKE ?) ORDER BY a.attendance_date DESC";
+        String sql = "SELECT a.id, a.nip, a.attendance_date, a.clock_in, a.clock_out, a.status, a.work_hours, a.notes, s.full_name FROM attendance a LEFT JOIN staff s ON a.nip = s.nip WHERE a.nip = ? AND (CAST(a.attendance_date AS TEXT) LIKE ? OR LOWER(COALESCE(a.status, '')) LIKE ? OR LOWER(COALESCE(a.notes, '')) LIKE ?) ORDER BY a.attendance_date DESC";
         try (PreparedStatement ps = conn.prepareStatement(sql)) {
             ps.setString(1, nip);
             ps.setString(2, kw.toLowerCase());
@@ -363,7 +364,7 @@ public class AttendanceStore {
         Connection conn = DBConnection.getConnection();
         String sql = "SELECT COUNT(*) FROM attendance WHERE attendance_date = ? AND status = ?";
         try (PreparedStatement ps = conn.prepareStatement(sql)) {
-            ps.setString(1, todayStr);
+            ps.setDate(1, DBConnection.toSqlDate(todayStr));
             ps.setString(2, status);
             try (ResultSet rs = ps.executeQuery()) {
                 if (rs.next()) {
@@ -382,7 +383,7 @@ public class AttendanceStore {
         Connection conn = DBConnection.getConnection();
         String sql = "SELECT a.id, a.nip, a.attendance_date, a.clock_in, a.clock_out, a.status, a.work_hours, a.notes, s.full_name FROM attendance a LEFT JOIN staff s ON a.nip = s.nip WHERE a.attendance_date = ? ORDER BY a.clock_in DESC LIMIT ?";
         try (PreparedStatement ps = conn.prepareStatement(sql)) {
-            ps.setString(1, todayStr);
+            ps.setDate(1, DBConnection.toSqlDate(todayStr));
             ps.setInt(2, limit);
             try (ResultSet rs = ps.executeQuery()) {
                 while (rs.next()) {
@@ -398,6 +399,7 @@ public class AttendanceStore {
     }
 
     public void reset() {
+        DBConnection.assertSafeForReset();
         Connection conn = DBConnection.getConnection();
         try (PreparedStatement ps = conn.prepareStatement("DELETE FROM attendance_corrections")) {
             ps.executeUpdate();

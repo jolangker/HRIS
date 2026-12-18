@@ -24,7 +24,7 @@ public class ConfigStore {
 
     public void seedIfEmpty() {
         Connection conn = DBConnection.getConnection();
-        String sql = "INSERT IGNORE INTO config (config_key, config_value) VALUES (?, ?)";
+        String sql = "INSERT INTO config (config_key, config_value) VALUES (?, ?) ON CONFLICT (config_key) DO NOTHING";
         try (PreparedStatement ps = conn.prepareStatement(sql)) {
             ps.setString(1, "office_start_time");
             ps.setString(2, "08:00");
@@ -55,11 +55,10 @@ public class ConfigStore {
 
     public void setConfig(String key, String value) {
         Connection conn = DBConnection.getConnection();
-        String sql = "INSERT INTO config (config_key, config_value) VALUES (?, ?) ON DUPLICATE KEY UPDATE config_value = ?";
+        String sql = "INSERT INTO config (config_key, config_value) VALUES (?, ?) ON CONFLICT (config_key) DO UPDATE SET config_value = EXCLUDED.config_value";
         try (PreparedStatement ps = conn.prepareStatement(sql)) {
             ps.setString(1, key);
             ps.setString(2, value);
-            ps.setString(3, value);
             ps.executeUpdate();
         } catch (SQLException e) {
             throw new RuntimeException("Failed to set config", e);
@@ -82,6 +81,7 @@ public class ConfigStore {
     }
 
     public void reset() {
+        DBConnection.assertSafeForReset();
         Connection conn = DBConnection.getConnection();
         try (PreparedStatement ps = conn.prepareStatement("DELETE FROM config")) {
             ps.executeUpdate();

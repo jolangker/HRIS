@@ -10,7 +10,6 @@ import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
-import java.sql.Statement;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
@@ -155,8 +154,8 @@ public class ApprovalRequestStore {
                         insertPs.setNull(4, java.sql.Types.VARCHAR);
                     }
                     insertPs.setString(5, rs.getString("status"));
-                    insertPs.setString(6, rs.getString("requested_at"));
-                    insertPs.setString(7, rs.getString("reviewed_at"));
+                    insertPs.setTimestamp(6, rs.getTimestamp("requested_at"));
+                    insertPs.setTimestamp(7, rs.getTimestamp("reviewed_at"));
                     insertPs.setString(8, rs.getString("reviewed_by"));
                     insertPs.executeUpdate();
                 }
@@ -167,7 +166,7 @@ public class ApprovalRequestStore {
     }
 
     public List<ApprovalRequest> getAll(String status) {
-        String sql = buildQuery("WHERE (? IS NULL OR ar.status = ?) ORDER BY ar.requested_at DESC");
+        String sql = buildQuery("WHERE (CAST(? AS VARCHAR) IS NULL OR ar.status = ?) ORDER BY ar.requested_at DESC");
         return queryList(sql, ps -> {
             ps.setString(1, status);
             ps.setString(2, status);
@@ -175,7 +174,7 @@ public class ApprovalRequestStore {
     }
 
     public List<ApprovalRequest> getAssignedTo(String approverNip, String status) {
-        String sql = buildQuery("WHERE ar.assigned_approver_nip = ? AND (? IS NULL OR ar.status = ?) ORDER BY ar.requested_at DESC");
+        String sql = buildQuery("WHERE ar.assigned_approver_nip = ? AND (CAST(? AS VARCHAR) IS NULL OR ar.status = ?) ORDER BY ar.requested_at DESC");
         return queryList(sql, ps -> {
             ps.setString(1, approverNip);
             ps.setString(2, status);
@@ -184,7 +183,7 @@ public class ApprovalRequestStore {
     }
 
     public List<ApprovalRequest> getSubmittedBy(String requesterNip, String status) {
-        String sql = buildQuery("WHERE ar.requester_nip = ? AND (? IS NULL OR ar.status = ?) ORDER BY ar.requested_at DESC");
+        String sql = buildQuery("WHERE ar.requester_nip = ? AND (CAST(? AS VARCHAR) IS NULL OR ar.status = ?) ORDER BY ar.requested_at DESC");
         return queryList(sql, ps -> {
             ps.setString(1, requesterNip);
             ps.setString(2, status);
@@ -273,7 +272,10 @@ public class ApprovalRequestStore {
     }
 
     private AttendanceCorrection findCorrectionById(long id) {
-        Connection conn = DBConnection.getConnection();
+        return findCorrectionById(DBConnection.getConnection(), id);
+    }
+
+    private AttendanceCorrection findCorrectionById(Connection conn, long id) {
         String sql = "SELECT id, attendance_id, nip, current_clock_in, current_clock_out, current_status, requested_clock_in, requested_clock_out, requested_status, reason, status, requested_at, reviewed_at, reviewed_by FROM attendance_corrections WHERE id = ?";
         try (PreparedStatement ps = conn.prepareStatement(sql)) {
             ps.setLong(1, id);
@@ -354,7 +356,7 @@ public class ApprovalRequestStore {
 
             String updateSql = "UPDATE approval_requests SET status = 'Approved', reviewed_at = ?, reviewed_by = ?, reviewer_notes = ? WHERE id = ?";
             try (PreparedStatement ps = conn.prepareStatement(updateSql)) {
-                ps.setString(1, now);
+                ps.setTimestamp(1, DBConnection.toSqlTimestamp(now));
                 ps.setString(2, reviewedByNip);
                 ps.setString(3, reviewerNotes);
                 ps.setLong(4, approvalId);
@@ -403,7 +405,7 @@ public class ApprovalRequestStore {
 
             String updateSql = "UPDATE approval_requests SET status = 'Rejected', reviewed_at = ?, reviewed_by = ?, reviewer_notes = ? WHERE id = ?";
             try (PreparedStatement ps = conn.prepareStatement(updateSql)) {
-                ps.setString(1, now);
+                ps.setTimestamp(1, DBConnection.toSqlTimestamp(now));
                 ps.setString(2, reviewedByNip);
                 ps.setString(3, reviewerNotes);
                 ps.setLong(4, approvalId);
@@ -457,7 +459,7 @@ public class ApprovalRequestStore {
 
             String updateSql = "UPDATE approval_requests SET status = 'Approved', reviewed_at = ?, reviewed_by = ?, reviewer_notes = ? WHERE id = ?";
             try (PreparedStatement ps = conn.prepareStatement(updateSql)) {
-                ps.setString(1, now);
+                ps.setTimestamp(1, DBConnection.toSqlTimestamp(now));
                 ps.setString(2, reviewedByNip);
                 ps.setString(3, reviewerNotes);
                 ps.setLong(4, approvalId);
@@ -511,7 +513,7 @@ public class ApprovalRequestStore {
 
             String updateSql = "UPDATE approval_requests SET status = 'Rejected', reviewed_at = ?, reviewed_by = ?, reviewer_notes = ? WHERE id = ?";
             try (PreparedStatement ps = conn.prepareStatement(updateSql)) {
-                ps.setString(1, now);
+                ps.setTimestamp(1, DBConnection.toSqlTimestamp(now));
                 ps.setString(2, reviewedByNip);
                 ps.setString(3, reviewerNotes);
                 ps.setLong(4, approvalId);
@@ -557,7 +559,7 @@ public class ApprovalRequestStore {
                      "LEFT JOIN staff requester ON ar.requester_nip = requester.nip " +
                      "LEFT JOIN staff approver ON ar.assigned_approver_nip = approver.nip " +
                      "LEFT JOIN staff reviewer ON ar.reviewed_by = reviewer.nip " +
-                     "WHERE ar.id = ? FOR UPDATE";
+                     "WHERE ar.id = ? FOR UPDATE OF ar";
         try (PreparedStatement ps = conn.prepareStatement(sql)) {
             ps.setLong(1, id);
             try (ResultSet rs = ps.executeQuery()) {
@@ -614,20 +616,20 @@ public class ApprovalRequestStore {
     private void applyAttendanceCorrectionApproval(Connection conn, long correctionId, String reviewedByNip, String now) throws SQLException {
         String updateCorrectionSql = "UPDATE attendance_corrections SET status = 'Approved', reviewed_at = ?, reviewed_by = ? WHERE id = ?";
         try (PreparedStatement ps = conn.prepareStatement(updateCorrectionSql)) {
-            ps.setString(1, now);
+            ps.setTimestamp(1, DBConnection.toSqlTimestamp(now));
             ps.setString(2, reviewedByNip);
             ps.setLong(3, correctionId);
             ps.executeUpdate();
         }
 
-        AttendanceCorrection c = findCorrectionById(correctionId);
+        AttendanceCorrection c = findCorrectionById(conn, correctionId);
         if (c != null) {
-            String updateAttendanceSql = "UPDATE attendance SET clock_in = ?, clock_out = ?, status = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?";
+            String updateAttendanceSql = "UPDATE attendance SET clock_in = ?, clock_out = ?, status = ?, updated_at = CURRENT_TIMESTAMP(0) WHERE id = ?";
             try (PreparedStatement ps = conn.prepareStatement(updateAttendanceSql)) {
                 ps.setString(1, c.getRequestedClockIn() != null && !c.getRequestedClockIn().isEmpty() ? c.getRequestedClockIn() : c.getCurrentClockIn());
                 ps.setString(2, c.getRequestedClockOut() != null && !c.getRequestedClockOut().isEmpty() ? c.getRequestedClockOut() : c.getCurrentClockOut());
                 ps.setString(3, c.getRequestedStatus() != null && !c.getRequestedStatus().isEmpty() ? c.getRequestedStatus() : c.getCurrentStatus());
-                ps.setString(4, c.getAttendanceId());
+                ps.setLong(4, Long.parseLong(c.getAttendanceId()));
                 ps.executeUpdate();
             }
         }
@@ -636,7 +638,7 @@ public class ApprovalRequestStore {
     private void applyAttendanceCorrectionRejection(Connection conn, long correctionId, String reviewedByNip, String now) throws SQLException {
         String updateCorrectionSql = "UPDATE attendance_corrections SET status = 'Rejected', reviewed_at = ?, reviewed_by = ? WHERE id = ?";
         try (PreparedStatement ps = conn.prepareStatement(updateCorrectionSql)) {
-            ps.setString(1, now);
+            ps.setTimestamp(1, DBConnection.toSqlTimestamp(now));
             ps.setString(2, reviewedByNip);
             ps.setLong(3, correctionId);
             ps.executeUpdate();
@@ -669,6 +671,7 @@ public class ApprovalRequestStore {
     }
 
     public void reset() {
+        DBConnection.assertSafeForReset();
         Connection conn = DBConnection.getConnection();
         try (PreparedStatement ps = conn.prepareStatement("DELETE FROM approval_requests")) {
             ps.executeUpdate();

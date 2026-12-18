@@ -7,7 +7,6 @@ import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
-import java.sql.Statement;
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.time.format.DateTimeFormatter;
@@ -85,9 +84,9 @@ public class OvertimeStore {
 
             long overtimeRequestId;
             String insertSql = "INSERT INTO overtime_requests (nip, overtime_date, start_time, end_time, duration_hours, reason, status) VALUES (?, ?, ?, ?, ?, ?, 'Pending')";
-            try (PreparedStatement ps = conn.prepareStatement(insertSql, Statement.RETURN_GENERATED_KEYS)) {
+            try (PreparedStatement ps = conn.prepareStatement(insertSql, new String[]{"id"})) {
                 ps.setString(1, request.getNip());
-                ps.setString(2, request.getOvertimeDate());
+                ps.setDate(2, DBConnection.toSqlDate(request.getOvertimeDate()));
                 ps.setString(3, request.getStartTime());
                 ps.setString(4, request.getEndTime());
                 ps.setDouble(5, durationHours);
@@ -124,7 +123,7 @@ public class OvertimeStore {
         }
         try (PreparedStatement ps = conn.prepareStatement(sql)) {
             ps.setString(1, nip);
-            ps.setString(2, overtimeDate);
+            ps.setDate(2, DBConnection.toSqlDate(overtimeDate));
             if (excludeId >= 0) {
                 ps.setLong(3, excludeId);
             }
@@ -214,7 +213,7 @@ public class OvertimeStore {
 
         String updateSql = "UPDATE overtime_requests SET status = 'Approved', reviewed_at = ?, reviewed_by = ?, reviewer_notes = ? WHERE id = ?";
         try (PreparedStatement ps = conn.prepareStatement(updateSql)) {
-            ps.setString(1, now);
+            ps.setTimestamp(1, DBConnection.toSqlTimestamp(now));
             ps.setString(2, reviewedByNip);
             ps.setString(3, reviewerNotes);
             ps.setLong(4, overtimeRequestId);
@@ -239,7 +238,7 @@ public class OvertimeStore {
 
         String updateSql = "UPDATE overtime_requests SET status = 'Rejected', reviewed_at = ?, reviewed_by = ?, reviewer_notes = ? WHERE id = ?";
         try (PreparedStatement ps = conn.prepareStatement(updateSql)) {
-            ps.setString(1, now);
+            ps.setTimestamp(1, DBConnection.toSqlTimestamp(now));
             ps.setString(2, reviewedByNip);
             ps.setString(3, reviewerNotes);
             ps.setLong(4, overtimeRequestId);
@@ -324,6 +323,7 @@ public class OvertimeStore {
     }
 
     public void reset() {
+        DBConnection.assertSafeForReset();
         Connection conn = DBConnection.getConnection();
         try (PreparedStatement ps = conn.prepareStatement("DELETE FROM overtime_requests")) {
             ps.executeUpdate();

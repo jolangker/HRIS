@@ -4,6 +4,7 @@ import com.formdev.flatlaf.FlatClientProperties;
 import hris.HRISDashboard;
 import hris.auth.AuthService;
 import hris.model.Staff;
+import hris.store.DBConnection;
 import hris.store.StaffStore;
 import hris.ui.components.AsyncRunner;
 import hris.ui.components.CardPanel;
@@ -39,7 +40,11 @@ public class LoginFrame extends JFrame {
     }
 
     private void buildUi() {
-        setTitle("DeskHR — Sign In");
+        String title = "DeskHR — PT. Trimitra Prawara Goldland, Tbk";
+        if (!DBConnection.isProd()) {
+            title += " [DEV]";
+        }
+        setTitle(title);
         setDefaultCloseOperation(WindowConstants.EXIT_ON_CLOSE);
         setSize(480, 560);
         setMinimumSize(new Dimension(440, 520));
@@ -72,7 +77,7 @@ public class LoginFrame extends JFrame {
 
         card.add(Box.createVerticalStrut(8));
 
-        JLabel subtitle = new JLabel("Sign in to your HR workspace");
+        JLabel subtitle = new JLabel("PT. Trimitra Prawara Goldland, Tbk");
         subtitle.setFont(AppTheme.FONT_BODY);
         subtitle.setForeground(AppTheme.TEXT_SECONDARY);
         subtitle.setAlignmentX(Component.LEFT_ALIGNMENT);
@@ -95,7 +100,7 @@ public class LoginFrame extends JFrame {
 
         emailField = new JTextField();
         AppStyles.styleTextField(emailField);
-        emailField.putClientProperty(FlatClientProperties.PLACEHOLDER_TEXT, "name@company.com");
+        emailField.putClientProperty(FlatClientProperties.PLACEHOLDER_TEXT, "nama@trimitraprawaraland.co.id");
         emailField.setAlignmentX(Component.LEFT_ALIGNMENT);
         emailField.setMaximumSize(new Dimension(Integer.MAX_VALUE, 38));
         emailField.setPreferredSize(new Dimension(316, 38));
@@ -138,7 +143,7 @@ public class LoginFrame extends JFrame {
         card.add(Box.createVerticalGlue());
         card.add(Box.createVerticalStrut(16));
 
-        JLabel footerHint = new JLabel("DeskHR · Human Resource Information System");
+        JLabel footerHint = new JLabel("PT. Trimitra Prawara Goldland, Tbk · HRIS");
         footerHint.setFont(AppTheme.FONT_SMALL);
         footerHint.setForeground(AppTheme.TEXT_MUTED);
         footerHint.setAlignmentX(Component.LEFT_ALIGNMENT);

@@ -449,7 +449,7 @@ public class ReportsPanel extends JPanel {
             btnExportPDF.setEnabled(true);
             lblStatus.setText(currentResult.getRows().size() + " row(s) found  \u00B7  Preview opened");
             JasperViewer viewer = new JasperViewer(jasperPrint, false);
-            viewer.setTitle("DeskHR Report Preview — " + cmbReportType.getSelectedItem());
+            viewer.setTitle("PT. Trimitra Prawara Goldland, Tbk — Report Preview: " + cmbReportType.getSelectedItem());
             viewer.setLocationRelativeTo(this);
             viewer.setVisible(true);
         }, ex -> {

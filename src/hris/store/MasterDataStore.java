@@ -4,7 +4,6 @@ import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
-import java.sql.SQLIntegrityConstraintViolationException;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashSet;
@@ -43,8 +42,8 @@ public class MasterDataStore {
         }
 
         if (tableEmpty) {
-            seedCategory("Positions", "Manager", "HR Officer", "Developer", "Accountant", "Marketing Lead", "Staff", "Senior Developer", "Director");
-            seedCategory("Departments", "IT", "HR", "Finance", "Marketing", "Operations", "Sales");
+            seedCategory("Positions", "Manager", "Finance Officer", "Legal & Compliance Specialist", "Tax Specialist", "Operations Lead", "HR Officer", "Staff", "Director");
+            seedCategory("Departments", "Operations", "Finance", "Legal", "Tax", "HR", "Marketing");
             seedCategory("Statuses", "Active", "Inactive");
             seedCategory("Genders", "Male", "Female");
             seedCategory("Employment Types", "Full-Time", "Part-Time", "Probation", "Contract", "Intern");
@@ -167,9 +166,11 @@ public class MasterDataStore {
                 ps.setInt(3, nextOrder);
                 ps.executeUpdate();
             }
-        } catch (SQLIntegrityConstraintViolationException e) {
-            // duplicate - silently ignore
         } catch (SQLException e) {
+            if (DBConnection.isUniqueViolation(e)) {
+                // duplicate - silently ignore
+                return;
+            }
             throw new RuntimeException("Failed to add master data item", e);
         }
     }
@@ -186,9 +187,11 @@ public class MasterDataStore {
             ps.setString(3, oldValue.trim());
             int affected = ps.executeUpdate();
             // If affected == 0, the oldValue didn't exist — same as original no-op behavior
-        } catch (SQLIntegrityConstraintViolationException e) {
-            // duplicate - silently ignore (reject rename to existing value)
         } catch (SQLException e) {
+            if (DBConnection.isUniqueViolation(e)) {
+                // duplicate - silently ignore (reject rename to existing value)
+                return;
+            }
             throw new RuntimeException("Failed to update master data item", e);
         }
     }
@@ -209,6 +212,7 @@ public class MasterDataStore {
     }
 
     public void reset() {
+        DBConnection.assertSafeForReset();
         Connection conn = DBConnection.getConnection();
         try (PreparedStatement ps = conn.prepareStatement("DELETE FROM master_data")) {
             ps.executeUpdate();

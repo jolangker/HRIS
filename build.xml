@@ -70,4 +70,15 @@
     nbproject/build-impl.xml file. 
 
     -->
+    <target name="run-dev" description="Run DeskHR using the dev environment (.env.dev).">
+        <antcall target="run">
+            <param name="run.jvmargs" value="-Dapp.env=dev"/>
+        </antcall>
+    </target>
+
+    <target name="run-prod" description="Run DeskHR using the prod environment (.env.prod).">
+        <antcall target="run">
+            <param name="run.jvmargs" value="-Dapp.env=prod"/>
+        </antcall>
+    </target>
 </project>

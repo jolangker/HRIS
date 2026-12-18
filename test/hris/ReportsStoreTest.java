@@ -3,8 +3,10 @@ package hris;
 import hris.model.report.ReportResult;
 import hris.store.DBConnection;
 import hris.store.ReportsStore;
+import hris.store.StaffStore;
 
 import java.sql.Connection;
+import java.sql.Date;
 import java.sql.PreparedStatement;
 import java.sql.SQLException;
 import java.time.LocalDate;
@@ -21,6 +23,7 @@ public class ReportsStoreTest {
     public static void main(String[] args) {
         System.out.println("=== ReportsStore Tests ===");
 
+        new StaffStore().reset();
         ReportsStore store = new ReportsStore();
         store.reset();
 
@@ -61,13 +64,13 @@ public class ReportsStoreTest {
             // Attendance
             String insertAtt = "INSERT INTO attendance (nip, attendance_date, clock_in, clock_out, status, work_hours) VALUES (?, ?, ?, ?, ?, ?)";
             try (PreparedStatement ps = conn.prepareStatement(insertAtt)) {
-                ps.setString(1, "EMP001"); ps.setString(2, "2026-05-10"); ps.setString(3, "08:00"); ps.setString(4, "17:00"); ps.setString(5, "Present"); ps.setString(6, "9.0"); ps.executeUpdate();
-                ps.setString(1, "EMP001"); ps.setString(2, "2026-05-11"); ps.setString(3, "09:30"); ps.setString(4, "18:00"); ps.setString(5, "Late"); ps.setString(6, "8.5"); ps.executeUpdate();
-                ps.setString(1, "EMP001"); ps.setString(2, "2026-05-12"); ps.setString(3, null); ps.setString(4, null); ps.setString(5, "Absent"); ps.setString(6, "0.0"); ps.executeUpdate();
-                ps.setString(1, "EMP002"); ps.setString(2, "2026-05-10"); ps.setString(3, "08:15"); ps.setString(4, "17:15"); ps.setString(5, "Present"); ps.setString(6, "9.0"); ps.executeUpdate();
-                ps.setString(1, "EMP003"); ps.setString(2, "2026-05-10"); ps.setString(3, "08:30"); ps.setString(4, "17:30"); ps.setString(5, "Present"); ps.setString(6, "9.0"); ps.executeUpdate();
-                ps.setString(1, "EMP003"); ps.setString(2, "2026-05-11"); ps.setString(3, "10:00"); ps.setString(4, "18:30"); ps.setString(5, "Late"); ps.setString(6, "8.5"); ps.executeUpdate();
-                ps.setString(1, "EMP001"); ps.setString(2, "2026-04-15"); ps.setString(3, "08:00"); ps.setString(4, "17:00"); ps.setString(5, "Present"); ps.setString(6, "9.0"); ps.executeUpdate();
+                ps.setString(1, "EMP001"); ps.setDate(2, Date.valueOf("2026-05-10")); ps.setString(3, "08:00"); ps.setString(4, "17:00"); ps.setString(5, "Present"); ps.setString(6, "9.0"); ps.executeUpdate();
+                ps.setString(1, "EMP001"); ps.setDate(2, Date.valueOf("2026-05-11")); ps.setString(3, "09:30"); ps.setString(4, "18:00"); ps.setString(5, "Late"); ps.setString(6, "8.5"); ps.executeUpdate();
+                ps.setString(1, "EMP001"); ps.setDate(2, Date.valueOf("2026-05-12")); ps.setString(3, null); ps.setString(4, null); ps.setString(5, "Absent"); ps.setString(6, "0.0"); ps.executeUpdate();
+                ps.setString(1, "EMP002"); ps.setDate(2, Date.valueOf("2026-05-10")); ps.setString(3, "08:15"); ps.setString(4, "17:15"); ps.setString(5, "Present"); ps.setString(6, "9.0"); ps.executeUpdate();
+                ps.setString(1, "EMP003"); ps.setDate(2, Date.valueOf("2026-05-10")); ps.setString(3, "08:30"); ps.setString(4, "17:30"); ps.setString(5, "Present"); ps.setString(6, "9.0"); ps.executeUpdate();
+                ps.setString(1, "EMP003"); ps.setDate(2, Date.valueOf("2026-05-11")); ps.setString(3, "10:00"); ps.setString(4, "18:30"); ps.setString(5, "Late"); ps.setString(6, "8.5"); ps.executeUpdate();
+                ps.setString(1, "EMP001"); ps.setDate(2, Date.valueOf("2026-04-15")); ps.setString(3, "08:00"); ps.setString(4, "17:00"); ps.setString(5, "Present"); ps.setString(6, "9.0"); ps.executeUpdate();
             }
 
             // Leave balances
@@ -80,20 +83,20 @@ public class ReportsStoreTest {
             }
 
             // Leave requests
-            String insertLr = "INSERT INTO leave_requests (nip, leave_type, start_date, end_date, total_days, reason, status, requested_at) VALUES (?, ?, ?, ?, ?, ?, ?, NOW())";
+            String insertLr = "INSERT INTO leave_requests (nip, leave_type, start_date, end_date, total_days, reason, status, requested_at) VALUES (?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP(0))";
             try (PreparedStatement ps = conn.prepareStatement(insertLr)) {
-                ps.setString(1, "EMP001"); ps.setString(2, "Annual"); ps.setString(3, "2026-06-01"); ps.setString(4, "2026-06-03"); ps.setDouble(5, 3.0); ps.setString(6, "Vacation"); ps.setString(7, "Approved"); ps.executeUpdate();
-                ps.setString(1, "EMP001"); ps.setString(2, "Sick"); ps.setString(3, "2026-06-10"); ps.setString(4, "2026-06-10"); ps.setDouble(5, 1.0); ps.setString(6, "Doctor appointment"); ps.setString(7, "Pending"); ps.executeUpdate();
-                ps.setString(1, "EMP002"); ps.setString(2, "Annual"); ps.setString(3, "2026-07-01"); ps.setString(4, "2026-07-05"); ps.setDouble(5, 5.0); ps.setString(6, "Family event"); ps.setString(7, "Pending"); ps.executeUpdate();
+                ps.setString(1, "EMP001"); ps.setString(2, "Annual"); ps.setDate(3, Date.valueOf("2026-06-01")); ps.setDate(4, Date.valueOf("2026-06-03")); ps.setDouble(5, 3.0); ps.setString(6, "Vacation"); ps.setString(7, "Approved"); ps.executeUpdate();
+                ps.setString(1, "EMP001"); ps.setString(2, "Sick"); ps.setDate(3, Date.valueOf("2026-06-10")); ps.setDate(4, Date.valueOf("2026-06-10")); ps.setDouble(5, 1.0); ps.setString(6, "Doctor appointment"); ps.setString(7, "Pending"); ps.executeUpdate();
+                ps.setString(1, "EMP002"); ps.setString(2, "Annual"); ps.setDate(3, Date.valueOf("2026-07-01")); ps.setDate(4, Date.valueOf("2026-07-05")); ps.setDouble(5, 5.0); ps.setString(6, "Family event"); ps.setString(7, "Pending"); ps.executeUpdate();
             }
 
             // Overtime requests
-            String insertOt = "INSERT INTO overtime_requests (nip, overtime_date, start_time, end_time, duration_hours, reason, status, requested_at) VALUES (?, ?, ?, ?, ?, ?, ?, NOW())";
+            String insertOt = "INSERT INTO overtime_requests (nip, overtime_date, start_time, end_time, duration_hours, reason, status, requested_at) VALUES (?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP(0))";
             try (PreparedStatement ps = conn.prepareStatement(insertOt)) {
-                ps.setString(1, "EMP001"); ps.setString(2, "2026-05-15"); ps.setString(3, "18:00"); ps.setString(4, "20:00"); ps.setDouble(5, 2.0); ps.setString(6, "Project deadline"); ps.setString(7, "Approved"); ps.executeUpdate();
-                ps.setString(1, "EMP001"); ps.setString(2, "2026-05-16"); ps.setString(3, "18:30"); ps.setString(4, "21:00"); ps.setDouble(5, 2.5); ps.setString(6, "Bug fix"); ps.setString(7, "Pending"); ps.executeUpdate();
-                ps.setString(1, "EMP002"); ps.setString(2, "2026-05-15"); ps.setString(3, "17:00"); ps.setString(4, "19:00"); ps.setDouble(5, 2.0); ps.setString(6, "Report"); ps.setString(7, "Approved"); ps.executeUpdate();
-                ps.setString(1, "EMP003"); ps.setString(2, "2026-05-15"); ps.setString(3, "18:00"); ps.setString(4, "22:00"); ps.setDouble(5, 4.0); ps.setString(6, "System upgrade"); ps.setString(7, "Approved"); ps.executeUpdate();
+                ps.setString(1, "EMP001"); ps.setDate(2, Date.valueOf("2026-05-15")); ps.setString(3, "18:00"); ps.setString(4, "20:00"); ps.setDouble(5, 2.0); ps.setString(6, "Project deadline"); ps.setString(7, "Approved"); ps.executeUpdate();
+                ps.setString(1, "EMP001"); ps.setDate(2, Date.valueOf("2026-05-16")); ps.setString(3, "18:30"); ps.setString(4, "21:00"); ps.setDouble(5, 2.5); ps.setString(6, "Bug fix"); ps.setString(7, "Pending"); ps.executeUpdate();
+                ps.setString(1, "EMP002"); ps.setDate(2, Date.valueOf("2026-05-15")); ps.setString(3, "17:00"); ps.setString(4, "19:00"); ps.setDouble(5, 2.0); ps.setString(6, "Report"); ps.setString(7, "Approved"); ps.executeUpdate();
+                ps.setString(1, "EMP003"); ps.setDate(2, Date.valueOf("2026-05-15")); ps.setString(3, "18:00"); ps.setString(4, "22:00"); ps.setDouble(5, 4.0); ps.setString(6, "System upgrade"); ps.setString(7, "Approved"); ps.executeUpdate();
             }
 
             System.out.println("  Test data inserted successfully.");
@@ -114,19 +117,19 @@ public class ReportsStoreTest {
         ReportResult all = store.getDailyAttendanceReport("2026-05-01", "2026-05-31", "All", "All", "All");
         int allCount = all.getRowCount();
 
-        ReportResult it = store.getDailyAttendanceReport("2026-05-01", "2026-05-31", "IT", "All", "All");
-        check("IT dept returns <= total rows", it.getRowCount() <= allCount);
-        if (it.getRowCount() > 0) {
-            boolean allIT = true;
+        ReportResult ops = store.getDailyAttendanceReport("2026-05-01", "2026-05-31", "Operations", "All", "All");
+        check("Operations dept returns <= total rows", ops.getRowCount() <= allCount);
+        if (ops.getRowCount() > 0) {
+            boolean allOps = true;
             int deptCol = 3;
-            String[] h = it.getHeaders();
+            String[] h = ops.getHeaders();
             for (int i = 0; i < h.length; i++) {
                 if ("Department".equals(h[i])) { deptCol = i; break; }
             }
-            for (Object[] row : it.getRows()) {
-                if (!"IT".equals(row[deptCol])) { allIT = false; break; }
+            for (Object[] row : ops.getRows()) {
+                if (!"Operations".equals(row[deptCol])) { allOps = false; break; }
             }
-            check("all returned rows are IT department", allIT);
+            check("all returned rows are Operations department", allOps);
         }
     }
 
@@ -312,9 +315,9 @@ public class ReportsStoreTest {
 
     static void testNullFilterPassesAll(ReportsStore store) {
         System.out.println("\n-- Null Filter Passes All --");
-        ReportResult filtered = store.getDailyAttendanceReport("2026-05-01", "2026-05-31", "IT", "All", "All");
+        ReportResult filtered = store.getDailyAttendanceReport("2026-05-01", "2026-05-31", "Operations", "All", "All");
         ReportResult all = store.getDailyAttendanceReport("2026-05-01", "2026-05-31", "All", "All", "All");
-        check("All filter returns >= IT filter rows", all.getRowCount() >= filtered.getRowCount());
+        check("All filter returns >= Operations filter rows", all.getRowCount() >= filtered.getRowCount());
     }
 
     static int toInt(Object obj) {
